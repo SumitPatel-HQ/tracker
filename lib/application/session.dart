@@ -10,6 +10,16 @@ const bool _seedDemo = bool.fromEnvironment('SEED_DEMO');
 
 final sessionProvider = ChangeNotifierProvider((ref) => Session()..start());
 
+enum AppLockDelay {
+  immediate(0),
+  thirtySeconds(30),
+  oneMinute(60),
+  fiveMinutes(300);
+
+  const AppLockDelay(this.seconds);
+  final int seconds;
+}
+
 class Session extends ChangeNotifier {
   Session({this.db, Vault? vault}) : vault = vault ?? Vault();
   LedgerDb? db;
@@ -23,6 +33,14 @@ class Session extends ChangeNotifier {
       obscured = false;
   DateTime? away;
   bool get hasLock => book?.prefs['lock'] == 'true';
+  AppLockDelay get lockDelay {
+    final seconds = int.tryParse(book?.prefs['lock_timeout_sec'] ?? '');
+    return AppLockDelay.values
+            .where((delay) => delay.seconds == seconds)
+            .firstOrNull ??
+        AppLockDelay.immediate;
+  }
+
   String show(int amount) => hidden ? '••••' : money(amount);
   void toggle() {
     hidden = !hidden;
@@ -56,7 +74,13 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> preference(String key, String value) =>
-      write((d) => d.preferences({key: value}));
+      preferences({key: value});
+
+  /// Saves related preferences in one Drift transaction and then refreshes
+  /// the published ledger. Read saved values from [book].
+  Future<void> preferences(Map<String, String> values) =>
+      write((d) => d.preferences(values));
+
   Future<bool> authenticate() async {
     if (authenticating) return false;
     authenticating = true;
@@ -84,8 +108,7 @@ class Session extends ChangeNotifier {
   void resume() {
     if (away != null &&
         hasLock &&
-        DateTime.now().difference(away!).inSeconds >=
-            (int.tryParse(book!.prefs['lock_timeout_sec'] ?? '') ?? 0)) {
+        DateTime.now().difference(away!).inSeconds >= lockDelay.seconds) {
       locked = true;
     }
     away = null;

@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import '../features/common.dart';
 import '../features/tools.dart';
 import '../features/entry.dart';
+import '../features/data_backup.dart';
 import '../features/settings.dart';
+import '../features/settings_routes.dart';
 import '../features/activity.dart';
 import '../features/budget.dart';
 import '../features/insights.dart';
@@ -75,7 +77,11 @@ class _SpendAppState extends ConsumerState<SpendApp>
     initialLocation: '/home',
     refreshListenable: s,
     redirect: (c, state) {
-      if (s.failed || s.book == null || state.uri.path == '/data') return null;
+      if (s.failed ||
+          s.book == null ||
+          state.uri.path == SettingsDestination.recoveryPath) {
+        return null;
+      }
       if (s.book!.accounts.isEmpty) {
         return state.uri.path == '/onboarding' ? null : '/onboarding';
       }
@@ -84,7 +90,8 @@ class _SpendAppState extends ConsumerState<SpendApp>
     routes: [
       GoRoute(path: '/onboarding', builder: (_, _) => Onboarding(s)),
       GoRoute(
-        path: '/data',
+        path: SettingsDestination.recoveryPath,
+        name: SettingsDestination.data.routeName,
         pageBuilder: (_, state) => _pushPage(state, DataPage(s)),
       ),
       GoRoute(
@@ -97,16 +104,7 @@ class _SpendAppState extends ConsumerState<SpendApp>
           ),
         ),
       ),
-      GoRoute(
-        path: '/settings',
-        pageBuilder: (_, state) => _pushPage(
-          state,
-          ListenableBuilder(
-            listenable: s,
-            builder: (_, _) => s.book == null ? const SizedBox() : Settings(s),
-          ),
-        ),
-      ),
+      _settingsRoute(),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _TabShell(s: s, shell: shell),
         branches: [
@@ -173,6 +171,36 @@ class _SpendAppState extends ConsumerState<SpendApp>
       ),
     ],
   );
+
+  GoRoute _settingsRoute() {
+    GoRoute page(SettingsDestination destination, WidgetBuilder builder) =>
+        GoRoute(
+          path: destination.segment,
+          name: destination.routeName,
+          pageBuilder: (_, state) => _settingsPage(state, builder),
+        );
+
+    return GoRoute(
+      path: SettingsDestination.landingPath,
+      pageBuilder: (_, state) => _settingsPage(state, (_) => const Settings()),
+      routes: [
+        page(SettingsDestination.general, (_) => GeneralSettings(s)),
+        page(SettingsDestination.appearance, (_) => AppearanceSettings(s)),
+        page(SettingsDestination.about, (_) => const AboutSettings()),
+      ],
+    );
+  }
+
+  Page<void> _settingsPage(GoRouterState state, WidgetBuilder builder) =>
+      _pushPage(
+        state,
+        ListenableBuilder(
+          listenable: s,
+          builder: (context, _) =>
+              s.book == null ? const SizedBox() : builder(context),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final shell = ref.watch(

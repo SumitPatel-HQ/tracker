@@ -1,4 +1,5 @@
 import 'common.dart';
+import 'settings_routes.dart';
 
 class Onboarding extends StatefulWidget {
   const Onboarding(this.s, {super.key});
@@ -52,7 +53,7 @@ class _OnboardingState extends State<Onboarding> {
             signed: true,
           ),
           TextButton(
-            onPressed: () => context.push('/data'),
+            onPressed: () => context.push(SettingsDestination.recoveryPath),
             child: const Text('Restore a backup'),
           ),
         ],
@@ -95,12 +96,12 @@ class Tools extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.settings_outlined),
           title: const Text('Settings'),
-          onTap: () => context.push('/settings'),
+          onTap: () => context.push(SettingsDestination.landingPath),
         ),
         ListTile(
           leading: const Icon(Icons.shield_outlined),
           title: const Text('Backup and restore'),
-          onTap: () => context.push('/data'),
+          onTap: () => context.push(SettingsDestination.recoveryPath),
         ),
       ]),
       Panel([

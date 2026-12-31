@@ -14,7 +14,7 @@ Approved implementation scope. The tracker numbers are sequential and each issue
 
 | ID | Vertical slice | Blocked by | Existing feature or workflow |
 |---|---|---|---|
-| [S01](issues/01-settings-landing-and-preferences.md) | Settings landing, navigation and preference access | None | F-020, SCR-010 |
+| [S01](issues/01-settings-landing-and-preferences.md) | Settings landing, navigation and preference access | None | F-020, SCR-009, SCR-010 entry |
 | [S02](issues/02-profile-and-accounts.md) | Local profile and accounts | S01 | F-004, TKT-009 |
 | [S03](issues/03-general-and-category-management.md) | General and category management, including INR | S01 | F-005, F-013, F-018, F-020, TKT-009/016 |
 | [S04](issues/04-appearance.md) | Appearance | S01 | F-029, TKT-004/018 |
@@ -60,11 +60,18 @@ flowchart LR
 | Theme wiring, `lib/theme/sage.dart` | S04 for theme-specific changes | Current theme bindings already exist. Coordinate any shared edits with the integrator and the active visual work. |
 | `lib/features/activity.dart`, `lib/features/entry.dart` | S06 and S07 respectively, then formatting handoffs | S10/S11 update only formatting call sites after the owning worktree yields the file. |
 | Formatter and chart/date consumers | S10 date, S11 number; integrator schedules overlapping files | Separate policy files. Sequential writes to any shared legacy formatter, History, Quick Add, Budget/Insights or backup preview files. |
-| Backup page, `lib/data/backup/`, `lib/platform/vault.dart` | S12 | Own recovery tests. Profile and feature tickets use portable preference keys and need no serializer changes. |
+| `lib/features/data_backup.dart`, `lib/data/backup/`, `lib/platform/vault.dart` | S12 | Own recovery tests. Profile and feature tickets use portable preference keys and need no serializer changes. |
 | Android activity and release version configuration | S13 through one integrated registration | S12 uses existing picker/share. Keep the release manifest policy and serialize any native glue changes. |
 | `docs/PROGRESS.md`, package manifests and existing common test fixtures | Integrator | Merge each ticket’s verification result in sequence. |
 
 **S01 handoff contract.** Define stable page IDs, entry routes/back behavior and the existing Session-based preference read/write contract. Each page owns its typed defaults and validation. Unset or invalid imported values use safe defaults. Write related values together through existing Drift operations, publish a changed value after successful persistence, and show the prior value and an error if saving fails. Keep feature keys in the encrypted preference store so the existing snapshot mechanism carries user preferences. Secrets, device grants and update configuration belong outside that store. Define shared date/number call-site conventions before parallel work and share existing widgets. No placeholder controls should ship.
+
+#### Settings integration
+
+- The avatar opens Local tools (`/tools`), whose Settings row pushes `/settings`. Each installed Settings page is pushed by its `SettingsDestination.routeName`. Back from any row opened on the landing returns to Settings. Back from Settings returns to Local tools. Register new pages under the landing route and add their landing rows together. The reserved IDs live in [settings_routes.dart](../../lib/features/settings_routes.dart).
+- General, Appearance and About use `/settings/general`, `/settings/appearance` and `/settings/about`. Data & Backup pushes the existing `/data` recovery route. Onboarding also opens `/data`. Ledger-open failure opens the same recovery page on its fallback navigator.
+- Read the current preference snapshot from `session.book!.prefs` inside the existing Session listener. Decode and validate stored values at the consuming boundary. Use `Session.preference(key, value)` or `Session.preferences(values)` for an atomic group of related keys. Derive controls from saved state and use `message` for a failed save. When using a form control such as `pick` that keeps local selection, reset it to the saved value during confirmation or a pending write. Existing keys and values stay in the current store.
+- Use `PageBody` and `Panel` for page chrome, with the existing `choices`, `pick`, `confirm` and form components for controls. Reuse `dayLabel` and the money formatters in [format.dart](../../lib/features/format.dart) at display call sites. Pass raw dates and integer paise to formatters, keep storage dates canonical, and use `Session.show` for amounts that respect the privacy mask. Future format preferences should share a policy across consumers.
 
 ### Shared verification
  Use Sage/Material tokens and bundled type, English labels, representative light/dark checks and accessible navigation and control labels. Verify at 320dp and 2.0× text where the slice changes layout, use synthetic data and run `flutter analyze` plus the ticket’s focused coverage. Exercise restart by reopening the test DB or restarting the app. Record actual results in the existing progress log. Follow the project’s physical-device requirements for security, theme and layout. All currency state and calculations use integer paise and existing domain rules.

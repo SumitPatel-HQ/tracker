@@ -98,6 +98,14 @@ Tickets are specified in [the implementation guide](IMPLEMENTATION_GUIDE.md). A 
 | Release launch | Pre-review integrated APK installed on Medium Phone emulator. Accessibility tree showed onboarding. T3 device hub screenshot failed twice. No visual sign-off inferred |
 | Pending | Physical Galaxy A16 G-01 through G-06, PIN/biometrics, actual process kill and rollback, timing, visual and TalkBack checks, release signing, hosted CI, final user decisions |
 
+### S01 · Settings landing and preference access (`TKT-018`)
+
+- Tools opens the grouped Settings landing with General, Appearance, Data & Backup, and About. The landing uses a neutral local-profile row until S02. See the [settings integration contract](../.scratch/settings-module/spec.md#settings-integration).
+- `flutter analyze --no-pub` reported no issues. `flutter test --no-pub test/widgets/settings_test.dart` passed all five focused tests, including navigation at 320dp and 2× text in dark mode, reopening a saved theme, rejection of a preference write, and recovery from both first run and ledger-open failure.
+- `flutter test --no-pub --concurrency=2` passed all 94 host tests, including the domain and lock suites. The standalone `dart test test/domain/` invocation stopped in the Windows native-assets hook because the SDK path contains a space.
+- Offline Gradle `assembleDebug` succeeded for Android x64 with synthetic seeding enabled. The emulator returned `DEVICE_IN_USE` during installation because another session owned it. Installed Android navigation and control checks are pending.
+- Galaxy A16 was unavailable. Physical verification for settings layout, app lock, backup, and real-data gates remains open.
+
 ## 5. Implementation threads
 
 | Phase | Assignment | Model and outcome |
