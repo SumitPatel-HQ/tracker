@@ -1,5 +1,7 @@
+import '../domain/budget_charts.dart';
 import 'common.dart';
 import 'activity.dart';
+import 'budget_charts.dart';
 
 class BudgetCard extends StatelessWidget {
   const BudgetCard(
@@ -126,28 +128,75 @@ class Budget extends StatefulWidget {
 
 class _BudgetState extends State<Budget> {
   int offset = 0;
+  String? selectedCategoryId;
+  String? accountId;
   Ledger? _lastBook;
   DateTime? _lastToday;
   int? _lastOffset;
+  String? _lastCategoryId;
+  String? _lastAccountId;
   Report? _cachedReport;
   Period? _cachedPeriod;
+  BudgetPaceProjection? _cachedPace;
+  BudgetOverlayProjection? _cachedOverlay;
 
   @override
   Widget build(BuildContext context) {
     final s = widget.s,
         b = s.book!,
         today = dateOnly(DateTime.now());
+    final activeCategoryId =
+        selectedCategoryId != null &&
+            b.categories.any((c) => c.id == selectedCategoryId)
+        ? selectedCategoryId
+        : null;
+    final activeAccountId =
+        accountId != null && b.accounts.any((a) => a.id == accountId)
+        ? accountId
+        : null;
+
     if (_cachedReport == null ||
         !identical(_lastBook, b) ||
         _lastToday != today ||
-        _lastOffset != offset) {
+        _lastOffset != offset ||
+        _lastCategoryId != activeCategoryId ||
+        _lastAccountId != activeAccountId) {
       _lastBook = b;
       _lastToday = today;
       _lastOffset = offset;
+      _lastCategoryId = activeCategoryId;
+      _lastAccountId = activeAccountId;
       _cachedPeriod = b.cycle(today, offset);
       _cachedReport = Report(b, _cachedPeriod!, today);
+      _cachedPace = BudgetPaceProjection.fromLedger(
+        b,
+        _cachedPeriod!,
+        today,
+        categoryId: activeCategoryId,
+        accountId: activeAccountId,
+      );
+      _cachedOverlay = BudgetOverlayProjection.fromLedger(
+        b,
+        _cachedPeriod!,
+        today,
+        categoryId: activeCategoryId,
+        accountId: activeAccountId,
+      );
     }
-    final period = _cachedPeriod!, r = _cachedReport!;
+    final period = _cachedPeriod!,
+        r = _cachedReport!,
+        pace = _cachedPace!,
+        overlay = _cachedOverlay!;
+    final visibleCategories = [
+      for (final c in b.categories)
+        if (c.kind == 'expense' &&
+            (b.limit(period.start, c.id) > 0 ||
+                r.byCategory.containsKey(c.id)))
+          c,
+    ];
+    final chartTitle = activeCategoryId == null
+        ? 'Monthly budget'
+        : b.categoryName(activeCategoryId);
     return ListView(
       padding: EdgeInsets.all(context.gutter),
       children: [
@@ -180,21 +229,51 @@ class _BudgetState extends State<Budget> {
           BudgetStatus(r.total, b.limit(period.start)),
           edit: () => editBudget(context, s, period.start),
         ),
+        if (visibleCategories.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          choices<String>(
+            {
+              '': 'Total budget',
+              for (final c in visibleCategories) c.id: c.name,
+            },
+            activeCategoryId ?? '',
+            (id) => setState(
+              () => selectedCategoryId =
+                  (id.isEmpty || id == activeCategoryId) ? null : id,
+            ),
+          ),
+        ],
+        if (b.accounts.length > 1) ...[
+          const SizedBox(height: 8),
+          pick(
+            'Account',
+            activeAccountId ?? '',
+            {'': 'All accounts', for (final a in b.accounts) a.id: a.name},
+            (v) => setState(() => accountId = v.isEmpty ? null : v),
+          ),
+        ],
+        BudgetPaceChart(
+          session: s,
+          projection: pace,
+          title: chartTitle,
+        ),
+        BudgetOverlayChart(
+          session: s,
+          projection: overlay,
+          title: chartTitle,
+        ),
         const SizedBox(height: 16),
         Text('Category caps', style: context.type.titleLarge),
-        for (final c in b.categories)
-          if (c.kind == 'expense' &&
-              (b.limit(period.start, c.id) > 0 ||
-                  r.byCategory.containsKey(c.id)))
-            BudgetCard(
-              s,
-              c.name,
-              BudgetStatus(
-                r.byCategory[c.id] ?? 0,
-                b.limit(period.start, c.id),
-              ),
-              icon: c.icon,
+        for (final c in visibleCategories)
+          BudgetCard(
+            s,
+            c.name,
+            BudgetStatus(
+              r.byCategory[c.id] ?? 0,
+              b.limit(period.start, c.id),
             ),
+            icon: c.icon,
+          ),
         TextButton.icon(
           onPressed: () => editBudget(context, s, period.start),
           icon: const Icon(Icons.tune),
