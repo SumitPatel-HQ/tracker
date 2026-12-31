@@ -40,13 +40,14 @@ class Activity extends StatelessWidget {
       style: context.type.labelLarge?.copyWith(
         color: e.kind == 'income' ? context.colors.primary : null,
         fontWeight: FontWeight.w700,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
     return Material(
       color: context.colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(cardRadius),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(cardRadius),
         onTap: interactive ? () => details(context) : null,
         child: Padding(
           padding: const EdgeInsets.all(14),

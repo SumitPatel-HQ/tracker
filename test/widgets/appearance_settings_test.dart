@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mindful_spend/app/spend.dart';
 import 'package:mindful_spend/application/session.dart';
 import 'package:mindful_spend/data/db/ledger_db.dart';
+import 'package:mindful_spend/features/common.dart' show SheetFrame;
 import 'package:mindful_spend/theme/sage.dart';
 
 Future<void> _mount(WidgetTester tester, Session session) async {
@@ -365,6 +366,50 @@ void main() {
       } finally {
         semantics.dispose();
       }
+    },
+  );
+
+  testWidgets(
+    'spendTheme maps titleMedium and bodySmall to bundled fonts and aligns Panel/SheetFrame to 20dp radius',
+    (tester) async {
+      final db = LedgerDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      await tester.runAsync(() => db.setup('Test Bank', 'bank', 0, 1));
+
+      await _mount(tester, Session(db: db));
+      await _openAppearance(tester);
+
+      final theme = Theme.of(tester.element(find.text('Theme')));
+      expect(theme.textTheme.titleMedium?.fontFamily, 'Manrope');
+      expect(theme.textTheme.titleMedium?.fontSize, 16);
+      expect(theme.textTheme.bodySmall?.fontFamily, 'Hanken Grotesk');
+      expect(theme.textTheme.bodySmall?.fontSize, 12);
+
+      // Panel uses 20dp radius.
+      final panelContainer = tester.widget<Container>(
+        find
+            .ancestor(of: find.text('Theme'), matching: find.byType(Container))
+            .first,
+      );
+      final panelDecoration = panelContainer.decoration! as BoxDecoration;
+      expect(panelDecoration.borderRadius, BorderRadius.circular(20));
+
+      // SheetFrame uses 20dp top radius.
+      final sheetDecorated = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(SheetFrame),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final sheetDecoration = sheetDecorated.decoration as BoxDecoration;
+      expect(
+        sheetDecoration.borderRadius,
+        const BorderRadius.vertical(top: Radius.circular(20)),
+      );
+
+      await tester.pumpWidget(const SizedBox());
     },
   );
 }

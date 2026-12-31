@@ -8,6 +8,7 @@ import 'package:mindful_spend/app/spend.dart';
 import 'package:mindful_spend/application/session.dart';
 import 'package:mindful_spend/data/db/ledger_db.dart';
 import 'package:mindful_spend/domain/ledger.dart';
+import 'package:mindful_spend/features/activity.dart';
 
 Future<void> _mount(WidgetTester tester, LedgerDb db) async {
   final session = Session(db: db);
@@ -132,6 +133,14 @@ void main() {
     expect(find.text('₹125.50 · cash'), findsOneWidget);
 
     await _tap(tester, find.widgetWithText(ListTile, 'Test Cash'));
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, 'Default for Quick Add'),
+          )
+          .contentPadding,
+      EdgeInsets.zero,
+    );
     await _tap(
       tester,
       find.widgetWithText(SwitchListTile, 'Default for Quick Add'),
@@ -140,6 +149,14 @@ void main() {
     expect(find.text('₹125.50 · cash · Default'), findsOneWidget);
 
     await _tap(tester, find.widgetWithText(ListTile, 'Test Bank'));
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, 'Archive'),
+          )
+          .contentPadding,
+      EdgeInsets.zero,
+    );
     await tester.enterText(find.byType(TextFormField).first, 'Archived Bank');
     await _tap(tester, find.widgetWithText(SwitchListTile, 'Archive'));
     await _save(tester, 'Save account');
@@ -243,4 +260,98 @@ void main() {
     expect(_landingProfileIcon(Icons.spa_outlined), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'Activity rows use 20dp radius and tabular figures on amounts',
+    (tester) async {
+      final db = LedgerDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      await tester.runAsync(() async {
+        await db.setup('Test Bank', 'bank', 0, 1);
+        final ledger = await db.load();
+        await db.save(
+          Entry(
+            id: newId(),
+            kind: 'purchase',
+            date: DateTime.now(),
+            accountId: ledger.accounts.single.id,
+            amount: 123456,
+            merchant: 'Corner Cafe',
+            lines: [Line(ledger.categories.first.id, 123456)],
+          ),
+        );
+      });
+      await _mount(tester, db);
+      await _tap(tester, find.byTooltip('History'));
+
+      final amountText = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(Activity),
+          matching: find.textContaining('1,234.56'),
+        ),
+      );
+      expect(
+        amountText.style?.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
+
+      final rowMaterial = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.text('Corner Cafe'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(rowMaterial.borderRadius, BorderRadius.circular(20));
+
+      final rowInkWell = tester.widget<InkWell>(
+        find
+            .ancestor(
+              of: find.text('Corner Cafe'),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
+      expect(rowInkWell.borderRadius, BorderRadius.circular(20));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Category editor uses human-readable icon tooltips and zero Archive padding',
+    (tester) async {
+      final db = LedgerDb(NativeDatabase.memory());
+      addTearDown(db.close);
+      await tester.runAsync(() async {
+        await db.setup('Test Bank', 'bank', 0, 1);
+        await db.category(null, 'Pets Care', 'expense', 'pets');
+      });
+      await _mount(tester, db);
+      await _openSettings(tester);
+      await _tap(tester, find.widgetWithText(ListTile, 'General'));
+      await _tap(tester, find.widgetWithText(ListTile, 'Edit categories'));
+      final petsRow = find.widgetWithText(ListTile, 'Pets Care');
+      await tester.scrollUntilVisible(
+        petsRow,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _tap(tester, petsRow);
+
+      expect(find.byTooltip('Shopping basket'), findsOneWidget);
+      expect(find.byTooltip('Receipt'), findsOneWidget);
+      expect(find.byTooltip('shopping_basket'), findsNothing);
+      expect(find.byTooltip('receipt_long'), findsNothing);
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Archive'),
+            )
+            .contentPadding,
+        EdgeInsets.zero,
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

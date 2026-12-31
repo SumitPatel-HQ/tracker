@@ -4,6 +4,7 @@ const amber = Color(0xffffc255);
 const ink = Color(0xff161d17);
 const sage = Color(0xff4d6450);
 const softSage = Color(0xff8fa891);
+const cardRadius = 20.0;
 
 ThemeData spendTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
@@ -57,8 +58,10 @@ ThemeData spendTheme(Brightness brightness) {
       displayMedium: face(36, 44, FontWeight.w700),
       headlineSmall: face(24, 32, FontWeight.w600),
       titleLarge: face(20, 28, FontWeight.w600),
+      titleMedium: face(16, 24, FontWeight.w600),
       bodyLarge: face(18, 28, FontWeight.w500),
       bodyMedium: face(16, 24, FontWeight.w400),
+      bodySmall: face(12, 16, FontWeight.w400, label: true),
       labelLarge: label,
       labelMedium: label,
       labelSmall: face(12, 16, FontWeight.w500, label: true),
@@ -160,7 +163,7 @@ class Panel extends StatelessWidget {
       padding: EdgeInsets.all(context.narrow ? 16 : 20),
       decoration: BoxDecoration(
         color: tint ?? colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(cardRadius),
         border: Border.all(
           color: colors.outlineVariant.withValues(alpha: dark ? 0.28 : 0.42),
         ),

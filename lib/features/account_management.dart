@@ -70,6 +70,7 @@ class AccountManagement extends StatelessWidget {
                 signed: true,
               ),
               SwitchListTile(
+                contentPadding: EdgeInsets.zero,
                 title: const Text('Archive'),
                 value: archived,
                 onChanged:
@@ -81,6 +82,7 @@ class AccountManagement extends StatelessWidget {
             ],
             if (!archived)
               SwitchListTile(
+                contentPadding: EdgeInsets.zero,
                 title: const Text('Default for Quick Add'),
                 value: defaultAccount,
                 onChanged: (v) => update(() => defaultAccount = v),

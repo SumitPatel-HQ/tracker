@@ -202,6 +202,22 @@ void main() {
     await _mount(tester, Session(db: db));
     await _openNumberFormatSettings(tester);
     expect(find.text('INR digit grouping'), findsOneWidget);
+    final largeAmount = find.text('₹98,76,54,321.09');
+    await tester.scrollUntilVisible(
+      largeAmount,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(largeAmount, findsOneWidget);
+    final largeRect = tester.getRect(largeAmount);
+    final panelRect = tester.getRect(
+      find
+          .ancestor(of: largeAmount, matching: find.byType(Container))
+          .first,
+    );
+    expect(largeRect.right, lessThanOrEqualTo(panelRect.right));
+    expect(tester.getSize(largeAmount).height, lessThan(60));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

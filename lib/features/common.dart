@@ -74,9 +74,44 @@ const _glyphAliases = <String, IconData>{
   'other': Icons.category_rounded,
 };
 
+/// Human-readable accessibility labels for [glyphs] keys.
+const glyphLabels = <String, String>{
+  'shopping_basket': 'Shopping basket',
+  'restaurant': 'Restaurant',
+  'directions_bus': 'Bus',
+  'home': 'Home',
+  'receipt_long': 'Receipt',
+  'spa': 'Wellness',
+  'medical_services': 'Medical',
+  'shopping_bag': 'Shopping bag',
+  'label_outline': 'Label',
+  'payments': 'Payments',
+  'work': 'Work',
+  'card_giftcard': 'Gift card',
+  'account_balance_wallet': 'Wallet',
+  'local_cafe': 'Cafe',
+  'train': 'Train',
+  'favorite': 'Favorite',
+  'celebration': 'Celebration',
+  'flight': 'Flight',
+  'pets': 'Pets',
+  'sports_esports': 'Games',
+  'school': 'Education',
+  'category': 'Category',
+};
+
 /// Resolves a stored category icon key (canonical or legacy) to its glyph.
 IconData glyphFor(String key) =>
     glyphs[key] ?? _glyphAliases[key] ?? Icons.category_rounded;
+
+/// Returns a human-readable label for a category icon [key].
+String glyphLabel(String key) {
+  final known = glyphLabels[key];
+  if (known != null) return known;
+  final words = key.replaceAll('_', ' ').trim();
+  if (words.isEmpty) return 'Category';
+  return '${words[0].toUpperCase()}${words.substring(1)}';
+}
 Widget badge(BuildContext context, String key, {bool warm = false}) =>
     CircleAvatar(
       backgroundColor: warm
@@ -335,11 +370,15 @@ class SheetFrame extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(cardRadius),
+        ),
         border: Border(top: border, left: border, right: border),
       ),
       child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(cardRadius),
+        ),
         child: child,
       ),
     );
