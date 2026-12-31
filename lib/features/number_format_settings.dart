@@ -24,23 +24,38 @@ class NumberFormatSettings extends StatelessWidget {
       color: context.colors.onSurfaceVariant,
     );
 
+    final narrow = context.narrow;
+
     Widget previewRow(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        spacing: 12,
-        children: [
-          Expanded(child: Text(label, style: labelStyle)),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: numericStyle,
+      child: narrow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(label, style: labelStyle),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(value, maxLines: 1, style: numericStyle),
+                ),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              spacing: 12,
+              children: [
+                Expanded(child: Text(label, style: labelStyle)),
+                Flexible(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: numericStyle,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
 
     String amount(int paise) =>

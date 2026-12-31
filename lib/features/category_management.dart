@@ -69,7 +69,7 @@ class CategoryManagement extends StatelessWidget {
               children: [
                 for (final e in glyphs.entries)
                   IconButton(
-                    tooltip: e.key,
+                    tooltip: glyphLabel(e.key),
                     isSelected: glyphFor(e.key) == glyphFor(icon),
                     style: IconButton.styleFrom(
                       backgroundColor: glyphFor(e.key) == glyphFor(icon)
@@ -83,6 +83,7 @@ class CategoryManagement extends StatelessWidget {
             ),
             if (cat != null && !cat.system)
               SwitchListTile(
+                contentPadding: EdgeInsets.zero,
                 title: const Text('Archive'),
                 value: archived,
                 onChanged: (v) => update(() => archived = v),
