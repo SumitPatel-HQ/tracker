@@ -1,20 +1,16 @@
 import 'common.dart';
+import 'profile_settings.dart';
 import 'settings_routes.dart';
 import 'tools.dart';
 
 class Settings extends StatelessWidget {
-  const Settings({super.key});
+  const Settings(this.session, {super.key});
+  final Session session;
 
   @override
   Widget build(BuildContext context) {
     return PageBody('Settings', [
-      Panel([
-        const ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: CircleAvatar(child: Icon(Icons.person_outline)),
-          title: Text('Local profile'),
-        ),
-      ]),
+      Panel([ProfileSettingsTile(session)]),
       Panel([
         _destination(
           context,

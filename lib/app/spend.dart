@@ -7,6 +7,7 @@ import '../features/tools.dart';
 import '../features/entry.dart';
 import '../features/transaction_entry_settings.dart';
 import '../features/data_backup.dart';
+import '../features/profile_settings.dart';
 import '../features/settings.dart';
 import '../features/settings_routes.dart';
 import '../features/activity.dart';
@@ -183,8 +184,9 @@ class _SpendAppState extends ConsumerState<SpendApp>
 
     return GoRoute(
       path: SettingsDestination.landingPath,
-      pageBuilder: (_, state) => _settingsPage(state, (_) => const Settings()),
+      pageBuilder: (_, state) => _settingsPage(state, (_) => Settings(s)),
       routes: [
+        page(SettingsDestination.profile, (_) => ProfileSettings(s)),
         page(SettingsDestination.general, (_) => GeneralSettings(s)),
         page(SettingsDestination.appearance, (_) => AppearanceSettings(s)),
         page(

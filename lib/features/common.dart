@@ -138,17 +138,19 @@ class FormPage extends StatefulWidget {
     super.key,
     this.dirty = true,
     this.close = true,
+    this.showInlineSaveError = false,
   });
   final String title, action;
   final List<Widget> fields;
   final Future<void> Function()? submit;
-  final bool dirty, close;
+  final bool dirty, close, showInlineSaveError;
   @override
   State<FormPage> createState() => _FormPageState();
 }
 
 class _FormPageState extends State<FormPage> {
   bool busy = false;
+  String? saveError;
   Future<void> cancel() async {
     if (busy) return;
     if (!widget.dirty ||
@@ -164,18 +166,23 @@ class _FormPageState extends State<FormPage> {
 
   Future<void> save() async {
     if (busy || widget.submit == null) return;
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      saveError = null;
+    });
     try {
       await widget.submit!();
       if (mounted && widget.close) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
-        message(
-          context,
-          e is FormatException
-              ? e.message
-              : 'Could not save. Check the details and try again.',
-        );
+        final error = e is FormatException
+            ? e.message
+            : 'Could not save. Check the details and try again.';
+        if (widget.showInlineSaveError) {
+          setState(() => saveError = error);
+        } else {
+          message(context, error);
+        }
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -223,6 +230,17 @@ class _FormPageState extends State<FormPage> {
               ],
             ),
           ),
+          if (saveError case final error?)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: context.gutter),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: TextStyle(color: context.colors.error),
+                ),
+              ),
+            ),
           Padding(
             padding: EdgeInsets.fromLTRB(context.gutter, 6, context.gutter, 12),
             child: SizedBox(
