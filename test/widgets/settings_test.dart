@@ -111,6 +111,7 @@ void main() {
       if (row == 'General') {
         final language = find.widgetWithText(ListTile, 'Language');
         expect(tester.widget<ListTile>(language).onTap, isNull);
+        expect(find.text('Reset ledger'), findsNothing);
         await _tap(tester, find.text('Edit categories'));
         expect(find.text('Categories'), findsOneWidget);
         await _tap(tester, find.byTooltip('Back'));

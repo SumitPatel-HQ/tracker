@@ -1,4 +1,5 @@
 import 'common.dart';
+import 'settings.dart' show saveSetting;
 
 const calendarDateFormatKey = 'calendar_date_format';
 const calendarDatePickerEntryModeKey = 'calendar_date_picker_entry_mode';
@@ -34,8 +35,8 @@ enum DatePickerEntryChoice {
       raw == typed.value ? typed : DatePickerEntryChoice.calendar;
 }
 
-/// First weekday for app calendar grids. `defaultWeekday` keeps the existing
-/// Monday-first grid and the picker's English (US) week start.
+/// First weekday for app calendar grids and date pickers. `defaultWeekday`
+/// keeps the Monday-first week start.
 enum CalendarFirstWeekday {
   defaultWeekday('default', 'Default'),
   monday('monday', 'Monday'),
@@ -51,9 +52,9 @@ enum CalendarFirstWeekday {
 
   /// Scoped picker locale. English is retained either way; the region only
   /// selects the picker's week start and the order typed input expects.
-  Locale get pickerLocale => this == CalendarFirstWeekday.monday
-      ? const Locale('en', 'GB')
-      : const Locale('en', 'US');
+  Locale get pickerLocale => this == CalendarFirstWeekday.sunday
+      ? const Locale('en', 'US')
+      : const Locale('en', 'GB');
 
   static CalendarFirstWeekday fromPref(String? raw) =>
       CalendarFirstWeekday.values
@@ -120,7 +121,7 @@ class CalendarFormatPreferences {
   /// Scoped picker localization override that retains English while applying
   /// [CalendarFirstWeekday] without requiring `flutter_localizations`.
   Widget pickerBuilder(BuildContext context, Widget? child) {
-    final firstDayIndex = firstWeekday == CalendarFirstWeekday.monday ? 1 : 0;
+    final firstDayIndex = firstWeekday == CalendarFirstWeekday.sunday ? 0 : 1;
     return Localizations.override(
       context: context,
       locale: pickerLocale,
@@ -215,9 +216,7 @@ class _CalendarFormatSettingsState extends State<CalendarFormatSettings> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await widget.session.preference(key, value);
-    } catch (_) {
-      if (mounted) message(context, 'Could not save this preference.');
+      await saveSetting(context, () => widget.session.preference(key, value));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
