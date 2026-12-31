@@ -1,6 +1,8 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindful_spend/features/common.dart';
 import 'package:mindful_spend/features/data_backup.dart';
@@ -46,7 +48,10 @@ class _FakeBackupAdapter implements DataBackupAdapter {
   Uint8List? savedBytes;
   String? savedFileName;
   Uint8List? readBackOverride;
+  bool forceNullReadBack = false;
+  Object? readBackError;
   bool shareResult = true;
+  bool usePlatformReadSavedFile = false;
   int pickCalls = 0;
   int saveCalls = 0;
   int shareCalls = 0;
@@ -80,8 +85,14 @@ class _FakeBackupAdapter implements DataBackupAdapter {
   }
 
   @override
-  Future<Uint8List?> readSavedFile(Uri uri) async =>
-      readBackOverride ?? savedBytes;
+  Future<Uint8List?> readSavedFile(Uri uri) async {
+    if (usePlatformReadSavedFile) {
+      return const PlatformDataBackupAdapter().readSavedFile(uri);
+    }
+    if (readBackError != null) throw readBackError!;
+    if (forceNullReadBack) return null;
+    return readBackOverride ?? savedBytes;
+  }
 }
 
 Widget _app(Session s, _FakeBackupAdapter adapter) {
@@ -485,4 +496,205 @@ void main() {
     await s.db?.close();
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('pre-restore null read-back fails verification and aborts swap', (
+    tester,
+  ) async {
+    await _expectPreRestoreFailureAbortsSwap(
+      tester,
+      dir: dir,
+      makeVault: makeVault,
+      adapter: adapter,
+      configureFailure: () {
+        adapter.forceNullReadBack = true;
+      },
+    );
+  });
+
+  testWidgets(
+    'pre-restore PlatformException read-back fails verification and aborts swap',
+    (tester) async {
+      await _expectPreRestoreFailureAbortsSwap(
+        tester,
+        dir: dir,
+        makeVault: makeVault,
+        adapter: adapter,
+        configureFailure: () {
+          adapter.readBackError = PlatformException(
+            code: 'io_error',
+            message: 'Failed to read document.',
+          );
+        },
+      );
+    },
+  );
+
+  testWidgets(
+    'pre-restore content:// mismatched bytes via MethodChannel abort swap',
+    (tester) async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      messenger.setMockMethodCallHandler(
+        PlatformDataBackupAdapter.backupIoChannel,
+        (call) async {
+          expect(call.method, 'readDocument');
+          return Uint8List.fromList([0, 1, 2, 3]);
+        },
+      );
+      try {
+        await _expectPreRestoreFailureAbortsSwap(
+          tester,
+          dir: dir,
+          makeVault: makeVault,
+          adapter: adapter,
+          configureFailure: () {
+            adapter.usePlatformReadSavedFile = true;
+          },
+        );
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        messenger.setMockMethodCallHandler(
+          PlatformDataBackupAdapter.backupIoChannel,
+          null,
+        );
+      }
+    },
+  );
+
+  test(
+    'PlatformDataBackupAdapter.readSavedFile reads content:// via MethodChannel on Android',
+    () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const adapter = PlatformDataBackupAdapter();
+      const channel = PlatformDataBackupAdapter.backupIoChannel;
+      final contentUri = Uri.parse(
+        'content://com.android.externalstorage.documents/document/backup.msb',
+      );
+      final expectedBytes = Uint8List.fromList([10, 20, 30, 40]);
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        messenger.setMockMethodCallHandler(channel, null);
+      });
+
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'readDocument');
+        expect(call.arguments, {
+          'uri': contentUri.toString(),
+          'maxBytes': maxBackupImportBytes,
+        });
+        return expectedBytes;
+      });
+
+      final readBack = await adapter.readSavedFile(contentUri);
+      expect(readBack, expectedBytes);
+
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      expect(await adapter.readSavedFile(contentUri), isNull);
+
+      messenger.setMockMethodCallHandler(
+        channel,
+        (_) async => throw PlatformException(code: 'file_too_large'),
+      );
+      expect(
+        () => adapter.readSavedFile(contentUri),
+        throwsA(isA<PlatformException>()),
+      );
+    },
+  );
+
+  test(
+    'PlatformDataBackupAdapter.readSavedFile reads file:// locally without invoking MethodChannel',
+    () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const adapter = PlatformDataBackupAdapter();
+      const channel = PlatformDataBackupAdapter.backupIoChannel;
+      var channelCalled = false;
+      final localFile = File('${dir.path}/local-backup.msb');
+      final expectedBytes = Uint8List.fromList([1, 2, 3, 4, 5]);
+      localFile.writeAsBytesSync(expectedBytes);
+
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (_) async {
+        channelCalled = true;
+        return null;
+      });
+
+      final readBack = await adapter.readSavedFile(localFile.uri);
+      expect(readBack, expectedBytes);
+      expect(channelCalled, isFalse);
+    },
+  );
+}
+
+Future<void> _expectPreRestoreFailureAbortsSwap(
+  WidgetTester tester, {
+  required Directory dir,
+  required Vault Function([Directory?, _MemoryKeyStore?]) makeVault,
+  required _FakeBackupAdapter adapter,
+  required VoidCallback configureFailure,
+}) async {
+  final srcDir = Directory.systemTemp.createTempSync('ms_data_src_fail_');
+  try {
+    final srcVault = makeVault(srcDir, _MemoryKeyStore());
+    final srcDb = await srcVault.open();
+    await srcDb.setup('Incoming Bank', 'bank', 400000, 1);
+    final incomingBytes = await srcVault.export(srcDb, 'incoming-pass-123');
+    await srcDb.close();
+
+    final s = Session(vault: makeVault(dir));
+    await s.start();
+    await _seedLive(s, bankName: 'Safe Bank', opening: 123000);
+
+    adapter.nextPick = PickedBackupFile(
+      length: () async => incomingBytes.length,
+      openStream: () => Stream.value(incomingBytes),
+    );
+    adapter.nextSaveUri = Uri.parse(
+      'content://com.android.externalstorage.documents/document/pre-restore.msb',
+    );
+    configureFailure();
+
+    await tester.pumpWidget(_app(s, adapter));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Restore passphrase'),
+      'incoming-pass-123',
+    );
+    await _scrollAndTap(tester, find.text('Choose backup'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Pre-restore passphrase'),
+      'safe-passphrase-123',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Confirm pre-restore passphrase'),
+      'safe-passphrase-123',
+    );
+    await tester.tap(find.text('Save & verify backup'));
+    await _pumpUntilSettled(tester);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Pre-restore backup verification failed. Your current ledger was not replaced.',
+      ),
+      findsOneWidget,
+    );
+    expect(s.book!.accounts.single.name, 'Safe Bank');
+    expect(s.book!.owned, 123000);
+
+    await s.db?.close();
+    await tester.pumpWidget(const SizedBox());
+  } finally {
+    srcDir.deleteSync(recursive: true);
+  }
 }
