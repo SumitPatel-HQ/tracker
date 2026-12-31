@@ -29,7 +29,13 @@ import '../data/db/ledger_db.dart';
 import '../domain/ledger.dart';
 
 export '../data/backup/backup_crypto.dart'
-    show Argon2idParams, BackupCrypto, BackupErrorCode, BackupException;
+    show
+        Argon2idParams,
+        BackupCrypto,
+        BackupErrorCode,
+        BackupException,
+        maxBackupImportBytes,
+        readBoundedBytes;
 export '../data/backup/restore_manager.dart' show RestoreManager, RestorePhase;
 
 /// Error categories raised by [Vault] lifecycle and key-management operations.
@@ -426,6 +432,33 @@ class Vault {
     manager.cancelStaging();
     await _keyStore.deleteStagingKey();
     _stagingUsesTempKey = false;
+  }
+
+  /// Returns `true` when an encrypted live database file exists on disk.
+  Future<bool> hasLiveDatabase() async {
+    final manager = await _manager();
+    return manager.liveFile.existsSync();
+  }
+
+  /// Reads the raw encrypted live database bytes for recovery preservation
+  /// before replacing an unreadable ledger. Returns `null` if no live file
+  /// exists on disk.
+  Future<Uint8List?> readEncryptedLiveRecoveryBytes() async {
+    final manager = await _manager();
+    if (!manager.liveFile.existsSync()) return null;
+    return readBoundedBytes(manager.liveFile.openRead());
+  }
+
+  /// Verifies an encrypted MSB backup archive against an isolated in-memory
+  /// database without touching live, staging, rollback, or KeyStore state.
+  Future<Ledger> verifyBackup(Uint8List bytes, String passphrase) async {
+    final envelope = await _crypto.decryptEnvelope(bytes, passphrase);
+    final checkDb = LedgerDb(NativeDatabase.memory());
+    try {
+      return await validateAndImportSnapshot(checkDb, envelope);
+    } finally {
+      await checkDb.close();
+    }
   }
 
   Future<bool> _verifyFile(String path, String hexKey) async {

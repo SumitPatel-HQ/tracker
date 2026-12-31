@@ -104,6 +104,31 @@ const int _maxMemoryKiB = 262144; // 256 MiB ceiling against header DoS.
 const int _maxIterations = 64;
 const int _maxParallelism = 16;
 
+/// Maximum permitted encrypted backup import size (64 MiB).
+const int maxBackupImportBytes = 64 * 1024 * 1024;
+
+/// Reads [stream] up to [maxBytes] actual bytes, aborting immediately with
+/// [BackupException] when the stream exceeds the ceiling (even when the stream
+/// has an unknown length).
+Future<Uint8List> readBoundedBytes(
+  Stream<List<int>> stream, {
+  int maxBytes = maxBackupImportBytes,
+}) async {
+  final builder = BytesBuilder(copy: false);
+  var total = 0;
+  await for (final chunk in stream) {
+    total += chunk.length;
+    if (total > maxBytes) {
+      throw const BackupException(
+        BackupErrorCode.invalidFormat,
+        'Backup file exceeds the 64 MiB size limit.',
+      );
+    }
+    builder.add(chunk);
+  }
+  return builder.takeBytes();
+}
+
 /// Encrypts and decrypts versioned Mindful Spend backup envelopes using
 /// `Argon2id` key derivation and `XChaCha20-Poly1305` AEAD.
 ///

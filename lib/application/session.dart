@@ -20,6 +20,11 @@ enum AppLockDelay {
   final int seconds;
 }
 
+/// Raised when live ledger state changed between staging preview and replace.
+class StaleLedgerException implements Exception {
+  const StaleLedgerException();
+}
+
 class Session extends ChangeNotifier {
   Session({this.db, Vault? vault}) : vault = vault ?? Vault();
   LedgerDb? db;
@@ -30,9 +35,13 @@ class Session extends ChangeNotifier {
       hidden = false,
       locked = true,
       authenticating = false,
-      obscured = false;
+      obscured = false,
+      _restoring = false;
+  int _revision = 0;
   DateTime? away;
   bool get hasLock => book?.prefs['lock'] == 'true';
+  bool get isRestoring => _restoring;
+  int get revision => _revision;
   AppLockDelay get lockDelay {
     final seconds = int.tryParse(book?.prefs['lock_timeout_sec'] ?? '');
     return AppLockDelay.values
@@ -41,7 +50,22 @@ class Session extends ChangeNotifier {
         AppLockDelay.immediate;
   }
 
-  String show(int amount) => hidden ? '••••' : money(amount);
+  NumberFormatPolicy get numberFormat =>
+      NumberFormatPolicy.fromPrefs(book?.prefs ?? const {});
+
+  String show(int amount) =>
+      hidden ? '••••' : money(amount, grouping: numberFormat.grouping);
+
+  String showMoney(int amount) =>
+      money(amount, grouping: numberFormat.grouping);
+
+  String showPercent(int part, int total) => hidden
+      ? '••••'
+      : formatPercentRatio(
+          part,
+          total,
+          decimals: numberFormat.percentDecimals,
+        );
   void toggle() {
     hidden = !hidden;
     notifyListeners();
@@ -68,9 +92,37 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> write(Future<void> Function(LedgerDb) action) async {
+    if (_restoring) {
+      throw StateError('Cannot modify ledger while restore is in progress.');
+    }
     await action(db!);
+    _revision++;
     book = await db!.load();
     notifyListeners();
+  }
+
+  /// Replaces the live ledger from the staged restore preview while blocking
+  /// concurrent writes and detecting stale live state.
+  Future<void> replaceFromStaging({required int expectedRevision}) async {
+    if (_restoring) {
+      throw StateError('Restore is already in progress.');
+    }
+    if (book != null && !failed && _revision != expectedRevision) {
+      throw const StaleLedgerException();
+    }
+    _restoring = true;
+    try {
+      db = await vault.replace(db);
+    } catch (_) {
+      db = null;
+      _restoring = false;
+      await start();
+      rethrow;
+    } finally {
+      _restoring = false;
+    }
+    _revision++;
+    await start();
   }
 
   Future<void> preference(String key, String value) =>

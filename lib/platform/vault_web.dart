@@ -5,10 +5,32 @@
 /// flow iteration. Do NOT rely on this adapter for persistence or security.
 library;
 
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart';
 
 import '../data/db/ledger_db.dart';
 import '../domain/ledger.dart';
+
+/// Maximum permitted encrypted backup import size (64 MiB).
+const int maxBackupImportBytes = 64 * 1024 * 1024;
+
+/// Reads [stream] up to [maxBytes] actual bytes on web preview builds.
+Future<Uint8List> readBoundedBytes(
+  Stream<List<int>> stream, {
+  int maxBytes = maxBackupImportBytes,
+}) async {
+  final builder = BytesBuilder(copy: false);
+  var total = 0;
+  await for (final chunk in stream) {
+    total += chunk.length;
+    if (total > maxBytes) {
+      throw const FormatException('Backup file exceeds the 64 MiB size limit.');
+    }
+    builder.add(chunk);
+  }
+  return builder.takeBytes();
+}
 
 /// Raised on native when no device lock credential is configured.
 class NoDeviceCredentials implements Exception {
@@ -426,4 +448,13 @@ class Vault {
   );
 
   Future<void> cancel() async {}
+
+  Future<bool> hasLiveDatabase() async => false;
+
+  Future<Uint8List?> readEncryptedLiveRecoveryBytes() async => null;
+
+  Future<Ledger> verifyBackup(Uint8List bytes, String passphrase) =>
+      throw UnsupportedError(
+        'Encrypted backup verification is available on the Android app.',
+      );
 }

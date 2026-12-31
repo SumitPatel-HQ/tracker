@@ -783,4 +783,179 @@ void main() {
       );
     }
   });
+
+  group('S12 stream ceiling, verifyBackup, and full round-trip', () {
+    test('readBoundedBytes enforces ceiling on unknown-length streams', () async {
+      final exact = await readBoundedBytes(
+        Stream.fromIterable([
+          Uint8List.fromList([1, 2, 3]),
+          Uint8List.fromList([4, 5]),
+        ]),
+        maxBytes: 5,
+      );
+      expect(exact, equals(Uint8List.fromList([1, 2, 3, 4, 5])));
+
+      var yielded = 0;
+      Stream<List<int>> oversized() async* {
+        yielded++;
+        yield Uint8List(4);
+        yielded++;
+        yield Uint8List(4);
+        yielded++;
+        yield Uint8List(1024);
+      }
+
+      await expectLater(
+        () => readBoundedBytes(oversized(), maxBytes: 5),
+        throwsA(
+          isA<BackupException>().having(
+            (e) => e.code,
+            'code',
+            BackupErrorCode.invalidFormat,
+          ),
+        ),
+      );
+      // Aborted as soon as byte 8 crossed the 5-byte ceiling without reading chunk 3.
+      expect(yielded, 2);
+    });
+
+    test(
+      'verifyBackup validates archive without mutating staging or live state',
+      () async {
+        final vault = makeVault();
+        final db = await vault.open();
+        await _seedSyntheticLedger(db);
+        final backupBytes = await vault.export(db, pass);
+        final beforeKey = keyStore.live;
+
+        final verified = await vault.verifyBackup(backupBytes, pass);
+        expect(verified.owned, 1305000);
+        expect(keyStore.live, beforeKey);
+        expect(keyStore.staging, isNull);
+        expect(
+          File(
+            '${tempDir.path}${Platform.pathSeparator}mindful_spend.staging.sqlite',
+          ).existsSync(),
+          isFalse,
+        );
+        expect(
+          File(
+            '${tempDir.path}${Platform.pathSeparator}restore_state.json',
+          ).existsSync(),
+          isFalse,
+        );
+
+        await expectLater(
+          () => vault.verifyBackup(backupBytes, generateHexKey()),
+          throwsA(
+            isA<BackupException>().having(
+              (e) => e.code,
+              'code',
+              BackupErrorCode.authenticationFailed,
+            ),
+          ),
+        );
+        await db.close();
+      },
+    );
+
+    test(
+      'round-trips archived refs, transfer, budget, split memos, and prefs through fresh install',
+      () async {
+        final srcDir = Directory.systemTemp.createTempSync('ms_s12_src_');
+        final dstDir = Directory.systemTemp.createTempSync('ms_s12_dst_');
+        try {
+          final srcVault = makeVault(srcDir, _MemoryKeyStore());
+          final srcDb = await srcVault.open();
+          await _seedSyntheticLedger(srcDb);
+          await srcDb.category(
+            null,
+            'Old Hobby',
+            'expense',
+            'celebration',
+          );
+          var ledger = await srcDb.load();
+          final bank = ledger.accounts.firstWhere((a) => a.name == 'Synth Bank');
+          final cash = ledger.accounts.firstWhere((a) => a.name == 'Synth Cash');
+          final groc = ledger.categories.firstWhere((c) => c.name == 'Groceries');
+          final oldHobby = ledger.categories.firstWhere(
+            (c) => c.name == 'Old Hobby',
+          );
+          await srcDb.save(
+            Entry(
+              id: 'synth-archived-split',
+              kind: 'purchase',
+              date: DateTime(2024, 5, 15),
+              accountId: cash.id,
+              amount: 15000,
+              lines: [
+                Line(groc.id, 10000, 'Receipt item A'),
+                Line(oldHobby.id, 5000, 'Receipt item B'),
+              ],
+              merchant: 'Receipt Shop',
+            ),
+          );
+          // Archive both an account and a category that remain referenced.
+          await srcDb.account(cash.id, cash.name, cash.kind, archived: true);
+          await srcDb.category(
+            oldHobby.id,
+            oldHobby.name,
+            oldHobby.kind,
+            oldHobby.icon,
+            archived: true,
+          );
+          await srcDb.preferences({
+            'theme_mode': 'dark',
+            'compact': 'true',
+            'hide_amounts': 'true',
+            'custom_pref': 'portable',
+          });
+          ledger = await srcDb.load();
+          final expectedOwned = ledger.owned;
+          final expectedBankBal = ledger.balance(bank.id);
+          final expectedCashBal = ledger.balance(cash.id);
+          final expectedDigest = await _logicalDigest(srcDb);
+          final backupBytes = await srcVault.export(srcDb, pass);
+          await srcDb.close();
+
+          // Fresh install with completely separate directory and empty KeyStore.
+          final dstStore = _MemoryKeyStore();
+          final dstVault = makeVault(dstDir, dstStore);
+          expect(await dstVault.hasLiveDatabase(), isFalse);
+          final preview = await dstVault.preview(backupBytes, pass);
+          expect(preview.owned, expectedOwned);
+          final restoredDb = await dstVault.replace(null);
+          expect(await _logicalDigest(restoredDb), equals(expectedDigest));
+
+          final restored = await restoredDb.load();
+          expect(restored.owned, expectedOwned);
+          expect(restored.balance(bank.id), expectedBankBal);
+          expect(restored.balance(cash.id), expectedCashBal);
+          expect(restored.prefs['theme_mode'], 'dark');
+          expect(restored.prefs['compact'], 'true');
+          expect(restored.prefs['hide_amounts'], 'true');
+          expect(restored.prefs['custom_pref'], 'portable');
+          expect(
+            restored.accounts.singleWhere((a) => a.id == cash.id).archived,
+            isTrue,
+          );
+          expect(
+            restored.categories
+                .singleWhere((c) => c.id == oldHobby.id)
+                .archived,
+            isTrue,
+          );
+          await restoredDb.close();
+        } finally {
+          for (final d in [srcDir, dstDir]) {
+            if (d.existsSync()) {
+              try {
+                d.deleteSync(recursive: true);
+              } catch (_) {}
+            }
+          }
+        }
+      },
+    );
+  });
 }
