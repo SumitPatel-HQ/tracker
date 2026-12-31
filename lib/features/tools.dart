@@ -1,4 +1,5 @@
 import 'account_management.dart';
+import 'category_management.dart';
 import 'common.dart';
 import 'settings_routes.dart';
 
@@ -37,7 +38,7 @@ class _OnboardingState extends State<Onboarding> {
           const Text(
             'Preview build · Use fictional amounts only. Device recovery checks are pending.',
           ),
-          const Text('Currency · Indian rupee (INR)'),
+          const Text('Currency · $inrCurrencyLabel'),
           anchorPicker(anchor, (v) => setState(() => anchor = v)),
           Text('Your first account', style: context.type.titleLarge),
           choices(
@@ -79,8 +80,12 @@ class _OnboardingState extends State<Onboarding> {
   );
 }
 
-Widget anchorPicker(int value, ValueChanged<int> change) => pick(
-  'Monthly cycle starts on day',
+Widget anchorPicker(
+  int value,
+  ValueChanged<int> change, {
+  String label = 'Monthly cycle starts on day',
+}) => pick(
+  label,
   value,
   {for (int i = 1; i <= 31; i++) i: '$i'},
   change,
@@ -91,7 +96,6 @@ class Tools extends StatelessWidget {
   final Session s;
   @override
   Widget build(BuildContext context) {
-    final b = s.book!;
     return PageBody('Local tools', [
       Panel([
         ListTile(
@@ -106,33 +110,7 @@ class Tools extends StatelessWidget {
         ),
       ]),
       AccountManagement(s),
-      Panel([
-        Text('Categories', style: context.type.titleLarge),
-        for (final (i, c) in b.categories.indexed)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: badge(context, c.icon),
-            title: Text(c.name),
-            subtitle: Text(c.archived ? 'Archived' : c.kind),
-            onTap: () => category(context, c),
-            trailing: i == 0
-                ? null
-                : IconButton(
-                    tooltip: 'Move up',
-                    onPressed: () async {
-                      final ids = b.categories.map((v) => v.id).toList();
-                      ids.insert(i - 1, ids.removeAt(i));
-                      await s.write((db) => db.reorder(ids));
-                    },
-                    icon: const Icon(Icons.arrow_upward),
-                  ),
-          ),
-        TextButton.icon(
-          onPressed: () => category(context, null),
-          icon: const Icon(Icons.add),
-          label: const Text('Add category'),
-        ),
-      ]),
+      CategoryManagement(s, showHeading: true),
       const ExpansionTile(
         title: Text('Quick tips'),
         children: [
@@ -141,80 +119,14 @@ class Tools extends StatelessWidget {
           ),
         ],
       ),
-    ]);
-  }
-
-  void category(BuildContext context, Category? cat) {
-    String name = cat?.name ?? '',
-        kind = cat?.kind ?? 'expense',
-        icon = cat?.icon ?? 'category';
-    bool archived = cat?.archived ?? false;
-    sheet(
-      context,
-      StatefulBuilder(
-        builder: (c, update) => FormPage(
-          cat == null ? 'New category' : 'Edit category',
-          [
-            if (cat?.system != true)
-              field('Category name', name, (v) => update(() => name = v))
-            else
-              Text(name),
-            if (cat == null)
-              choices(
-                {'expense': 'Expense', 'income': 'Income'},
-                kind,
-                (v) => update(() => kind = v),
-              ),
-            Wrap(
-              children: [
-                for (final e in glyphs.entries)
-                  IconButton(
-                    tooltip: e.key,
-                    isSelected: glyphFor(e.key) == glyphFor(icon),
-                    style: IconButton.styleFrom(
-                      backgroundColor: glyphFor(e.key) == glyphFor(icon)
-                          ? c.colors.surfaceContainer
-                          : null,
-                    ),
-                    icon: Icon(e.value),
-                    onPressed: () => update(() => icon = e.key),
-                  ),
-              ],
-            ),
-            if (cat != null && !cat.system)
-              SwitchListTile(
-                title: const Text('Archive'),
-                value: archived,
-                onChanged: (v) => update(() => archived = v),
-              ),
-          ],
-          'Save category',
-          name.trim().isEmpty
-              ? null
-              : () async {
-                  if (!archived &&
-                      s.book!.categories.any(
-                        (v) =>
-                            v.id != cat?.id &&
-                            !v.archived &&
-                            v.name.toLowerCase() == name.trim().toLowerCase(),
-                      )) {
-                    throw const FormatException(
-                      'This category name is already in use.',
-                    );
-                  }
-                  await s.write(
-                    (db) => db.category(
-                      cat?.id,
-                      name,
-                      kind,
-                      icon,
-                      archived: archived,
-                    ),
-                  );
-                },
+      ListTile(
+        leading: const Icon(Icons.description_outlined),
+        title: const Text('Open-source licenses'),
+        onTap: () => showLicensePage(
+          context: context,
+          applicationName: 'Mindful Spend',
         ),
       ),
-    );
+    ]);
   }
 }

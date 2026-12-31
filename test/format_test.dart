@@ -35,6 +35,92 @@ void main() {
       // 9223372036854775807 paise = 92233720368547758.07 rupees.
       expect(money(9223372036854775807), '₹92,23,37,20,36,85,47,758.07');
     });
+
+    test('groups digits international-style in triplets', () {
+      expect(
+        money(0, grouping: NumberGrouping.international),
+        '₹0.00',
+      );
+      expect(
+        money(12345678, grouping: NumberGrouping.international),
+        '₹123,456.78',
+      );
+      expect(
+        money(123456789, grouping: NumberGrouping.international),
+        '₹1,234,567.89',
+      );
+      expect(
+        money(-12345678, grouping: NumberGrouping.international),
+        '-₹123,456.78',
+      );
+      expect(
+        money(9223372036854775807, grouping: NumberGrouping.international),
+        '₹92,233,720,368,547,758.07',
+      );
+    });
+  });
+
+  group('NumberFormatPolicy', () {
+    test('defaults safely for missing or invalid preferences', () {
+      final empty = NumberFormatPolicy.fromPrefs(const {});
+      expect(empty.grouping, NumberGrouping.indian);
+      expect(empty.percentDecimals, 0);
+
+      final invalid = NumberFormatPolicy.fromPrefs(const {
+        numberGroupingKey: 'european',
+        percentPrecisionKey: '5',
+      });
+      expect(invalid.grouping, NumberGrouping.indian);
+      expect(invalid.percentDecimals, 0);
+
+      final configured = NumberFormatPolicy.fromPrefs(const {
+        numberGroupingKey: 'international',
+        percentPrecisionKey: '2',
+      });
+      expect(configured.grouping, NumberGrouping.international);
+      expect(configured.percentDecimals, 2);
+    });
+  });
+
+  group('formatPercentRatio', () {
+    test('formats 0, 1, and 2 decimal places using exact integer rounding', () {
+      expect(formatPercentRatio(2, 3, decimals: 0), '67%');
+      expect(formatPercentRatio(2, 3, decimals: 1), '66.7%');
+      expect(formatPercentRatio(2, 3, decimals: 2), '66.67%');
+      expect(formatPercentRatio(1, 3, decimals: 0), '33%');
+      expect(formatPercentRatio(1, 3, decimals: 1), '33.3%');
+      expect(formatPercentRatio(1, 3, decimals: 2), '33.33%');
+    });
+
+    test('handles zero, non-positive total, negatives, and large values', () {
+      expect(formatPercentRatio(0, 100, decimals: 0), '0%');
+      expect(formatPercentRatio(0, 100, decimals: 1), '0.0%');
+      expect(formatPercentRatio(0, 100, decimals: 2), '0.00%');
+      expect(formatPercentRatio(50, 0, decimals: 2), '0.00%');
+      expect(formatPercentRatioOrNull(50, 0, decimals: 2), isNull);
+
+      // Clamped negative matches existing budget/share behavior.
+      expect(formatPercentRatio(-25, 100, decimals: 1), '0.0%');
+      // Unclamped preserves sign.
+      expect(
+        formatPercentRatio(-1, 3, decimals: 2, clampNegative: false),
+        '-33.33%',
+      );
+
+      // Large 64-bit integer values without overflow or float drift.
+      expect(
+        formatPercentRatio(
+          9223372036854775806,
+          9223372036854775807,
+          decimals: 2,
+        ),
+        '100.00%',
+      );
+      expect(
+        formatPercentRatio(79999, 100000, decimals: 2),
+        '80.00%',
+      );
+    });
   });
 
   group('decimal', () {

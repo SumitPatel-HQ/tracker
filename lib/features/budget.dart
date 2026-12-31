@@ -1,4 +1,5 @@
 import '../domain/budget_charts.dart';
+import 'calendar_format_settings.dart';
 import 'common.dart';
 import 'activity.dart';
 import 'budget_charts.dart';
@@ -65,7 +66,10 @@ class BudgetCard extends StatelessWidget {
                 status.label,
                 style: context.type.labelMedium?.copyWith(color: color),
               ),
-              Text('· ${status.percent}% used', style: context.type.labelSmall),
+              Text(
+                '· ${s.showPercent(status.spent, status.limit)} used',
+                style: context.type.labelSmall,
+              ),
             ],
           ),
       ] else ...[
@@ -80,6 +84,7 @@ class BudgetCard extends StatelessWidget {
 void editBudget(BuildContext context, Session s, DateTime start) async {
   if (!await revealForEdit(context, s) || !context.mounted) return;
   final b = s.book!;
+  final calendar = CalendarFormatPreferences.fromPrefs(b.prefs);
   final cats = b.categories.where(
     (c) => c.kind == 'expense' && (!c.archived || b.limit(start, c.id) > 0),
   );
@@ -101,7 +106,7 @@ void editBudget(BuildContext context, Session s, DateTime start) async {
     FormPage(
       'Edit budget',
       [
-        Text('Cycle starting ${dayLabel(start)}'),
+        Text('Cycle starting ${calendar.dateLabel(start)}'),
         field('Monthly limit', total, (v) => total = v, amount: true),
         const Text('Category caps are independent. Leave blank for no limit.'),
         for (final c in cats)
@@ -145,6 +150,7 @@ class _BudgetState extends State<Budget> {
     final s = widget.s,
         b = s.book!,
         today = dateOnly(DateTime.now());
+    final calendar = CalendarFormatPreferences.fromPrefs(b.prefs);
     final activeCategoryId =
         selectedCategoryId != null &&
             b.categories.any((c) => c.id == selectedCategoryId)
@@ -216,7 +222,8 @@ class _BudgetState extends State<Budget> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  '${dayLabel(period.start)} – ${dayLabel(period.end.subtract(const Duration(microseconds: 1)))}',
+                  '${calendar.dateLabel(period.start)} – '
+                  '${calendar.dateLabel(period.end.subtract(const Duration(microseconds: 1)))}',
                 ),
               ),
             ),

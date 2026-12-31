@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import '../../domain/insights_report.dart';
+import '../calendar_format_settings.dart';
 import '../common.dart';
 
 /// Multi-cycle trend card with Line / Bars toggle, Per-period / Cumulative
@@ -26,6 +27,9 @@ class CycleTrendCard extends StatelessWidget {
   final VoidCallback onLoadOlder;
   final ValueChanged<Period> onTapCycle;
 
+  CalendarFormatPreferences get _calendar =>
+      CalendarFormatPreferences.fromPrefs(session.book?.prefs ?? const {});
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -43,8 +47,8 @@ class CycleTrendCard extends StatelessWidget {
     final summaryText = hidden
         ? 'Multi-cycle trend hidden while amounts are hidden.'
         : isCumulative
-        ? 'Multi-cycle cumulative net trend over ${series.points.length} cycles, net ${money(series.totalNet)}.'
-        : 'Multi-cycle trend over ${series.points.length} cycles, spent ${money(series.totalSpent)}, income ${money(series.totalIncome)}.';
+        ? 'Multi-cycle cumulative net trend over ${series.points.length} cycles, net ${session.showMoney(series.totalNet)}.'
+        : 'Multi-cycle trend over ${series.points.length} cycles, spent ${session.showMoney(series.totalSpent)}, income ${session.showMoney(series.totalIncome)}.';
 
     return Panel([
       Row(
@@ -76,7 +80,7 @@ class CycleTrendCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  money(series.totalNet),
+                  session.showMoney(series.totalNet),
                   style: context.type.labelLarge?.copyWith(
                     color: series.totalNet < 0 ? c.error : c.primary,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -141,6 +145,8 @@ class CycleTrendCard extends StatelessWidget {
                     isCumulative: isCumulative,
                     minY: minY,
                     maxY: maxY,
+                    formatMoney: session.showMoney,
+                    calendar: _calendar,
                     onTapCycle: onTapCycle,
                   )
                 : _CycleLine(
@@ -148,6 +154,8 @@ class CycleTrendCard extends StatelessWidget {
                     isCumulative: isCumulative,
                     minY: minY,
                     maxY: maxY,
+                    formatMoney: session.showMoney,
+                    calendar: _calendar,
                     onTapCycle: onTapCycle,
                   ),
           ),
@@ -160,12 +168,12 @@ class CycleTrendCard extends StatelessWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  '${dayLabel(pt.period.start)} – ${dayLabel(pt.period.end.subtract(const Duration(days: 1)))}',
+                  '${_calendar.dateLabel(pt.period.start)} – ${_calendar.dateLabel(pt.period.end.subtract(const Duration(days: 1)))}',
                 ),
                 subtitle: Text(
                   isCumulative
-                      ? 'Net ${money(pt.net)} · Running ${money(pt.cumulativeNet)}'
-                      : 'Spent ${money(pt.spent)} · Income ${money(pt.income)}',
+                      ? 'Net ${session.showMoney(pt.net)} · Running ${session.showMoney(pt.cumulativeNet)}'
+                      : 'Spent ${session.showMoney(pt.spent)} · Income ${session.showMoney(pt.income)}',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => onTapCycle(pt.period),
@@ -191,6 +199,8 @@ class _CycleLine extends StatelessWidget {
     required this.isCumulative,
     required this.minY,
     required this.maxY,
+    required this.formatMoney,
+    required this.calendar,
     required this.onTapCycle,
   });
 
@@ -198,6 +208,8 @@ class _CycleLine extends StatelessWidget {
   final bool isCumulative;
   final double minY;
   final double maxY;
+  final String Function(int) formatMoney;
+  final CalendarFormatPreferences calendar;
   final ValueChanged<Period> onTapCycle;
 
   @override
@@ -250,7 +262,7 @@ class _CycleLine extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    pts[idx].shortLabel,
+                    calendar.cycleLabel(pts[idx].period),
                     style: context.type.labelSmall,
                   ),
                 );
@@ -354,9 +366,13 @@ class _CycleLine extends StatelessWidget {
   String _cycleLineTooltip(List<CyclePoint> pts, int idx, int barIndex) {
     if (idx < 0 || idx >= pts.length) return '';
     final p = pts[idx];
-    if (isCumulative) return '${p.shortLabel}\nNet ${money(p.cumulativeNet)}';
-    if (barIndex == 1) return '${p.shortLabel}\nIncome ${money(p.income)}';
-    return '${p.shortLabel}\nSpent ${money(p.spent)}';
+    if (isCumulative) {
+      return '${calendar.cycleLabel(p.period)}\nNet ${formatMoney(p.cumulativeNet)}';
+    }
+    if (barIndex == 1) {
+      return '${calendar.cycleLabel(p.period)}\nIncome ${formatMoney(p.income)}';
+    }
+    return '${calendar.cycleLabel(p.period)}\nSpent ${formatMoney(p.spent)}';
   }
 }
 
@@ -366,6 +382,8 @@ class _CycleBars extends StatelessWidget {
     required this.isCumulative,
     required this.minY,
     required this.maxY,
+    required this.formatMoney,
+    required this.calendar,
     required this.onTapCycle,
   });
 
@@ -373,6 +391,8 @@ class _CycleBars extends StatelessWidget {
   final bool isCumulative;
   final double minY;
   final double maxY;
+  final String Function(int) formatMoney;
+  final CalendarFormatPreferences calendar;
   final ValueChanged<Period> onTapCycle;
 
   @override
@@ -424,7 +444,7 @@ class _CycleBars extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    pts[idx].shortLabel,
+                    calendar.cycleLabel(pts[idx].period),
                     style: context.type.labelSmall,
                   ),
                 );
@@ -439,10 +459,10 @@ class _CycleBars extends StatelessWidget {
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final p = pts[groupIndex];
               final label = isCumulative
-                  ? '${p.shortLabel}\nNet ${money(p.cumulativeNet)}'
+                  ? '${calendar.cycleLabel(p.period)}\nNet ${formatMoney(p.cumulativeNet)}'
                   : rodIndex == 0
-                  ? '${p.shortLabel}\nSpent ${money(p.spent)}'
-                  : '${p.shortLabel}\nIncome ${money(p.income)}';
+                  ? '${calendar.cycleLabel(p.period)}\nSpent ${formatMoney(p.spent)}'
+                  : '${calendar.cycleLabel(p.period)}\nIncome ${formatMoney(p.income)}';
               return BarTooltipItem(
                 label,
                 const TextStyle(color: Colors.white),

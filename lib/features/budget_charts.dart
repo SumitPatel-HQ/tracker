@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import '../domain/budget_charts.dart';
 import 'activity.dart';
+import 'calendar_format_settings.dart';
 import 'common.dart';
 
 /// Builds a compact category ID filter set (`empty` for total budget).
@@ -92,6 +93,9 @@ class BudgetPaceChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final calendar = CalendarFormatPreferences.fromPrefs(
+      session.book?.prefs ?? const {},
+    );
     final hidden = session.hidden;
     final overLimit = projection.hasLimit && projection.spent >= projection.limit;
 
@@ -128,8 +132,8 @@ class BudgetPaceChart extends StatelessWidget {
     final semanticsLabel = hidden
         ? 'Budget pace graph for $title. Status: ${projection.pacePositionLabel}. Amounts are hidden.'
         : 'Budget pace graph for $title. Status: ${projection.pacePositionLabel}. '
-              'Spent ${money(projection.spent)}'
-              '${projection.hasLimit ? ' of ${money(projection.limit)}' : ''}. '
+              'Spent ${session.showMoney(projection.spent)}'
+              '${projection.hasLimit ? ' of ${session.showMoney(projection.limit)}' : ''}. '
               'Tap a day to view transactions in History.';
 
     final lastDayIndex = projection.cycleDayCount > 1
@@ -225,8 +229,8 @@ class BudgetPaceChart extends StatelessWidget {
                           if (item.barIndex == 0 &&
                               item.spotIndex < projection.days.length)
                             LineTooltipItem(
-                              '${dayLabel(projection.days[item.spotIndex].date)}\n'
-                              '${money(projection.days[item.spotIndex].cumulativeSpent)}',
+                              '${calendar.dateLabel(projection.days[item.spotIndex].date)}\n'
+                              '${session.showMoney(projection.days[item.spotIndex].cumulativeSpent)}',
                               TextStyle(color: c.onPrimary),
                             )
                           else
@@ -314,9 +318,9 @@ class BudgetPaceChart extends StatelessWidget {
           spacing: 8,
           runSpacing: 4,
           children: [
-            Text(dayLabel(projection.period.start), style: context.type.labelSmall),
+            Text(calendar.dateLabel(projection.period.start), style: context.type.labelSmall),
             Text(
-              dayLabel(
+              calendar.dateLabel(
                 projection.period.end.subtract(const Duration(microseconds: 1)),
               ),
               style: context.type.labelSmall,
@@ -357,10 +361,10 @@ class BudgetPaceChart extends StatelessWidget {
         if (projection.paceDelta != null)
           Text(
             projection.paceDelta == 0
-                ? 'Right on pace at ${money(projection.spent)}.'
+                ? 'Right on pace at ${session.showMoney(projection.spent)}.'
                 : projection.paceDelta! > 0
-                ? '${money(projection.paceDelta!)} ahead of linear pace.'
-                : '${money(projection.paceDelta!.abs())} behind linear pace.',
+                ? '${session.showMoney(projection.paceDelta!)} ahead of linear pace.'
+                : '${session.showMoney(projection.paceDelta!.abs())} behind linear pace.',
             style: context.type.labelSmall?.copyWith(color: c.onSurfaceVariant),
           ),
       ],
@@ -397,7 +401,10 @@ class BudgetOverlayChart extends StatelessWidget {
 
   String _curveLabel(CycleCurve curve) {
     if (curve.isCurrent) return 'Current cycle';
-    return dayLabel(curve.period.start);
+    final calendar = CalendarFormatPreferences.fromPrefs(
+      session.book?.prefs ?? const {},
+    );
+    return calendar.dateLabel(curve.period.start);
   }
 
   @override
@@ -525,7 +532,7 @@ class BudgetOverlayChart extends StatelessWidget {
                                   projection.curves[item.barIndex].days.length)
                             LineTooltipItem(
                               '${_curveLabel(projection.curves[item.barIndex])}\n'
-                              '${money(projection.curves[item.barIndex].days[item.spotIndex].cumulativeSpent)}',
+                              '${session.showMoney(projection.curves[item.barIndex].days[item.spotIndex].cumulativeSpent)}',
                               TextStyle(color: c.onPrimary),
                             )
                           else

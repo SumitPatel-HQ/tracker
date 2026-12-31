@@ -2,6 +2,7 @@
 enum SettingsDestination {
   profile('profile'),
   general('general'),
+  categories('categories'),
   appearance('appearance'),
   transactionList('transaction-list'),
   transactionEntry('transaction-entry'),

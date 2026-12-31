@@ -3,13 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../features/common.dart';
+import '../features/about_settings.dart';
 import '../features/tools.dart';
 import '../features/entry.dart';
 import '../features/transaction_entry_settings.dart';
+import '../features/calendar_format_settings.dart';
+import '../features/category_management.dart';
 import '../features/data_backup.dart';
+import '../features/general_settings.dart';
+import '../features/number_format_settings.dart';
 import '../features/profile_settings.dart';
 import '../features/settings.dart';
 import '../features/settings_routes.dart';
+import '../features/transaction_list_settings.dart';
 import '../features/activity.dart';
 import '../features/budget.dart';
 import '../features/insights.dart';
@@ -116,10 +122,9 @@ class _SpendAppState extends ConsumerState<SpendApp>
                 path: tabs[0],
                 builder: (_, _) => ListenableBuilder(
                   listenable: s,
-                  builder: (_, _) =>
-                      s.book == null || s.book!.accounts.isEmpty
-                          ? const SizedBox()
-                          : Home(s),
+                  builder: (_, _) => s.book == null || s.book!.accounts.isEmpty
+                      ? const SizedBox()
+                      : Home(s),
                 ),
               ),
             ],
@@ -130,10 +135,9 @@ class _SpendAppState extends ConsumerState<SpendApp>
                 path: tabs[1],
                 builder: (_, _) => ListenableBuilder(
                   listenable: s,
-                  builder: (_, _) =>
-                      s.book == null || s.book!.accounts.isEmpty
-                          ? const SizedBox()
-                          : Budget(s),
+                  builder: (_, _) => s.book == null || s.book!.accounts.isEmpty
+                      ? const SizedBox()
+                      : Budget(s),
                 ),
               ),
             ],
@@ -144,10 +148,9 @@ class _SpendAppState extends ConsumerState<SpendApp>
                 path: tabs[2],
                 builder: (_, _) => ListenableBuilder(
                   listenable: s,
-                  builder: (_, _) =>
-                      s.book == null || s.book!.accounts.isEmpty
-                          ? const SizedBox()
-                          : Insights(s),
+                  builder: (_, _) => s.book == null || s.book!.accounts.isEmpty
+                      ? const SizedBox()
+                      : Insights(s),
                 ),
               ),
             ],
@@ -158,13 +161,9 @@ class _SpendAppState extends ConsumerState<SpendApp>
                 path: tabs[3],
                 builder: (_, state) => ListenableBuilder(
                   listenable: s,
-                  builder: (_, _) =>
-                      s.book == null || s.book!.accounts.isEmpty
-                          ? const SizedBox()
-                          : History(
-                              s,
-                              state.extra as Filter? ?? const Filter(),
-                            ),
+                  builder: (_, _) => s.book == null || s.book!.accounts.isEmpty
+                      ? const SizedBox()
+                      : History(s, state.extra as Filter? ?? const Filter()),
                 ),
               ),
             ],
@@ -175,23 +174,48 @@ class _SpendAppState extends ConsumerState<SpendApp>
   );
 
   GoRoute _settingsRoute() {
-    GoRoute page(SettingsDestination destination, WidgetBuilder builder) =>
-        GoRoute(
-          path: destination.segment,
-          name: destination.routeName,
-          pageBuilder: (_, state) => _settingsPage(state, builder),
-        );
+    GoRoute page(
+      SettingsDestination destination,
+      WidgetBuilder builder, {
+      List<RouteBase> routes = const [],
+    }) => GoRoute(
+      path: destination.segment,
+      name: destination.routeName,
+      pageBuilder: (_, state) => _settingsPage(state, builder),
+      routes: routes,
+    );
 
     return GoRoute(
       path: SettingsDestination.landingPath,
       pageBuilder: (_, state) => _settingsPage(state, (_) => Settings(s)),
       routes: [
         page(SettingsDestination.profile, (_) => ProfileSettings(s)),
-        page(SettingsDestination.general, (_) => GeneralSettings(s)),
+        page(
+          SettingsDestination.general,
+          (_) => GeneralSettings(s),
+          routes: [
+            page(
+              SettingsDestination.categories,
+              (_) => PageBody('Categories', [CategoryManagement(s)]),
+            ),
+          ],
+        ),
         page(SettingsDestination.appearance, (_) => AppearanceSettings(s)),
         page(
           SettingsDestination.transactionEntry,
           (_) => TransactionEntrySettings(s),
+        ),
+        page(
+          SettingsDestination.transactionList,
+          (_) => TransactionListSettings(s),
+        ),
+        page(
+          SettingsDestination.calendarFormat,
+          (_) => CalendarFormatSettings(s),
+        ),
+        page(
+          SettingsDestination.numberFormat,
+          (_) => NumberFormatSettings(s),
         ),
         page(SettingsDestination.about, (_) => const AboutSettings()),
       ],
@@ -223,9 +247,7 @@ class _SpendAppState extends ConsumerState<SpendApp>
       ),
     );
     final mode =
-        ThemeMode.values
-            .where((m) => m.name == shell.themeMode)
-            .firstOrNull ??
+        ThemeMode.values.where((m) => m.name == shell.themeMode).firstOrNull ??
         ThemeMode.system;
     if (shell.failed || !shell.hasBook) {
       return MaterialApp(

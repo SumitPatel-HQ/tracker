@@ -110,7 +110,7 @@ class _CategoryRingCardState extends State<CategoryRingCard> {
       else ...[
         Semantics(
           label:
-              '${isExpense ? 'Expense' : 'Income'} categories by share, total ${money(ring.total)}. Select a category below to highlight or open History.',
+              '${isExpense ? 'Expense' : 'Income'} categories by share, total ${widget.session.showMoney(ring.total)}. Select a category below to highlight or open History.',
           child: LayoutBuilder(
             builder: (context, box) {
               final size = box.maxWidth.clamp(0.0, 240.0);
@@ -164,7 +164,7 @@ class _CategoryRingCardState extends State<CategoryRingCard> {
                               children: [
                                 Text(
                                   selected != null
-                                      ? '${selected.label} · ${selected.percent}%'
+                                      ? '${selected.label} · ${widget.session.showPercent(selected.value, ring.total)}'
                                       : isExpense
                                       ? 'Total spend'
                                       : 'Total income',
@@ -174,7 +174,9 @@ class _CategoryRingCardState extends State<CategoryRingCard> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  money(selected?.value ?? ring.total),
+                                  widget.session.showMoney(
+                                    selected?.value ?? ring.total,
+                                  ),
                                   style: context.type.titleLarge?.copyWith(
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
@@ -197,6 +199,8 @@ class _CategoryRingCardState extends State<CategoryRingCard> {
           _CategoryRow(
             color: palette[i % palette.length],
             slice: slice,
+            subtitle:
+                '${widget.session.showMoney(slice.value)} · ${widget.session.showPercent(slice.value, ring.total)}',
             selected: i == _selectedIndex,
             onTap: () => _handleSelect(i, ring),
             onOpenHistory: () => widget.onTapCategory(slice, ring.kind),
@@ -210,6 +214,7 @@ class _CategoryRow extends StatelessWidget {
   const _CategoryRow({
     required this.color,
     required this.slice,
+    required this.subtitle,
     required this.selected,
     required this.onTap,
     required this.onOpenHistory,
@@ -217,6 +222,7 @@ class _CategoryRow extends StatelessWidget {
 
   final Color color;
   final CategoryRingSlice slice;
+  final String subtitle;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onOpenHistory;
@@ -259,7 +265,7 @@ class _CategoryRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${money(slice.value)} · ${slice.percent}%',
+                      subtitle,
                       style: context.type.labelSmall?.copyWith(
                         color: c.onSurfaceVariant,
                         fontFeatures: const [FontFeature.tabularFigures()],

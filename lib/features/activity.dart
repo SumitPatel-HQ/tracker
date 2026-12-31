@@ -1,20 +1,40 @@
+import 'calendar_format_settings.dart';
 import 'common.dart';
 import 'entry.dart';
+import 'transaction_list_settings.dart';
 
 class Activity extends StatelessWidget {
-  const Activity(this.s, this.e, {super.key, this.ids = const {}});
+  const Activity(
+    this.s,
+    this.e, {
+    super.key,
+    this.ids = const {},
+    this.layout,
+    this.interactive = true,
+  });
   final Session s;
   final Entry e;
   final Set<String> ids;
+  final TransactionListLayout? layout;
+  final bool interactive;
   @override
   Widget build(BuildContext context) {
     final b = s.book!;
+    final calendar = CalendarFormatPreferences.fromPrefs(b.prefs);
+    final effectiveLayout = layout ?? TransactionListLayout.defaults;
     final cat = b.categories
         .where((c) => c.id == e.lines.firstOrNull?.categoryId)
         .firstOrNull;
     final part = ids.isNotEmpty && e.lines.length > 1;
     final value = s.show(part ? e.matched(ids) : e.signed);
     final compact = context.narrow || value.length > 12;
+    final note = e.note.trim();
+    final isSplit = e.lines.length > 1;
+    final subtitleParts = <String>[
+      if (effectiveLayout.showAccount) b.accountName(e.accountId),
+      calendar.dateLabel(e.date),
+      if (effectiveLayout.isDetailed && isSplit) '${e.lines.length} splits',
+    ];
     final amount = Text(
       value,
       style: context.type.labelLarge?.copyWith(
@@ -27,37 +47,75 @@ class Activity extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => details(context),
+        onTap: interactive ? () => details(context) : null,
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Row(
-            spacing: 12,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: effectiveLayout.showRowActions ? 8 : 0,
             children: [
-              badge(context, cat?.icon ?? 'salary', warm: e.kind == 'income'),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                spacing: 12,
+                children: [
+                  badge(context, cat?.icon ?? 'salary', warm: e.kind == 'income'),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          b.titleOf(e),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.type.titleMedium,
+                        ),
+                        Text(
+                          subtitleParts.join(' · '),
+                          style: context.type.labelSmall,
+                        ),
+                        if (effectiveLayout.isDetailed && note.isNotEmpty)
+                          Text(
+                            note,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.type.bodySmall,
+                          ),
+                        if (compact) amount,
+                        if (part)
+                          Text(
+                            'of ${s.show(e.amount)} receipt',
+                            style: context.type.labelSmall,
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (!compact) amount,
+                ],
+              ),
+              if (effectiveLayout.showRowActions)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
-                    Text(
-                      b.titleOf(e),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.type.titleMedium,
+                    TextButton.icon(
+                      onPressed: interactive ? () => _editEntry(context) : null,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Edit'),
                     ),
-                    Text(
-                      '${b.accountName(e.accountId)} · ${dayLabel(e.date)}',
-                      style: context.type.labelSmall,
-                    ),
-                    if (compact) amount,
-                    if (part)
-                      Text(
-                        'of ${s.show(e.amount)} receipt',
-                        style: context.type.labelSmall,
+                    TextButton.icon(
+                      onPressed:
+                          interactive ? () => _deleteEntry(context) : null,
+                      icon: Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: context.colors.error,
                       ),
+                      label: Text(
+                        'Delete',
+                        style: TextStyle(color: context.colors.error),
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              if (!compact) amount,
             ],
           ),
         ),
@@ -65,8 +123,40 @@ class Activity extends StatelessWidget {
     );
   }
 
+  Future<void> _editEntry(BuildContext context) async {
+    if (!await revealForEdit(context, s) || !context.mounted) return;
+    await sheet(context, QuickAdd(s, edit: e));
+  }
+
+  Future<void> _deleteEntry(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await s.write((db) => db.voidEvent(e.id, true));
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text('Transaction deleted'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              try {
+                await s.write((db) => db.voidEvent(e.id, false));
+              } catch (_) {
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Could not undo deletion.')),
+                );
+              }
+            },
+          ),
+        ),
+      );
+    } catch (_) {
+      if (context.mounted) message(context, 'Could not delete transaction.');
+    }
+  }
+
   Future<void> details(BuildContext context) async {
     final b = s.book!;
+    final calendar = CalendarFormatPreferences.fromPrefs(b.prefs);
     final result = await showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
@@ -83,7 +173,7 @@ class Activity extends StatelessWidget {
                 e.label,
                 b.accountName(e.accountId),
                 if (e.toId != null) b.accountName(e.toId!),
-                dayLabel(e.date),
+                calendar.dateLabel(e.date),
                 e.method,
                 e.note,
               ].where((x) => x.isNotEmpty).join(' · '),
@@ -116,33 +206,10 @@ class Activity extends StatelessWidget {
     );
     if (!context.mounted) return;
     if (result == 'edit') {
-      if (!await revealForEdit(context, s) || !context.mounted) return;
-      await sheet(context, QuickAdd(s, edit: e));
+      await _editEntry(context);
     }
     if (result == 'delete' && context.mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      try {
-        await s.write((db) => db.voidEvent(e.id, true));
-        messenger.showSnackBar(
-          SnackBar(
-            content: const Text('Transaction deleted'),
-            action: SnackBarAction(
-              label: 'Undo',
-              onPressed: () async {
-                try {
-                  await s.write((db) => db.voidEvent(e.id, false));
-                } catch (_) {
-                  messenger.showSnackBar(
-                    const SnackBar(content: Text('Could not undo deletion.')),
-                  );
-                }
-              },
-            ),
-          ),
-        );
-      } catch (_) {
-        if (context.mounted) message(context, 'Could not delete transaction.');
-      }
+      await _deleteEntry(context);
     }
   }
 }
@@ -177,6 +244,8 @@ class _HistoryState extends State<History> {
   @override
   Widget build(BuildContext context) {
     final s = widget.s, b = s.book!;
+    final calendar = CalendarFormatPreferences.fromPrefs(b.prefs);
+    final layout = TransactionListLayout.fromPrefs(b.prefs);
     final groups = <DateTime, List<Entry>>{};
     for (final e in b.search(
       period: f.period,
@@ -206,7 +275,9 @@ class _HistoryState extends State<History> {
               onPressed: filters,
             ),
             for (final text in [
-              f.period == null ? 'Time period' : dayLabel(f.period!.start),
+              f.period == null
+                  ? 'Time period'
+                  : calendar.dateLabel(f.period!.start),
               f.ids.isEmpty
                   ? 'Category'
                   : f.ids.map(b.categoryName).join(', '),
@@ -254,19 +325,25 @@ class _HistoryState extends State<History> {
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                Text(dayLabel(row.$2!), style: context.type.labelLarge),
                 Text(
-                  'Spent ${s.show(spending(row.$3!, f.ids))}',
+                  calendar.dateLabel(row.$2!),
                   style: context.type.labelLarge,
                 ),
+                if (layout.showDailyTotal)
+                  Text(
+                    'Spent ${s.show(spending(row.$3!, f.ids))}',
+                    style: context.type.labelLarge,
+                  ),
               ],
             ),
           );
         }
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Activity(s, row.$4!, ids: f.ids),
+          child: Activity(s, row.$4!, ids: f.ids, layout: layout),
         );
       },
     );
@@ -274,6 +351,7 @@ class _HistoryState extends State<History> {
 
   void filters() {
     final b = widget.s.book!;
+    final calendar = CalendarFormatPreferences.fromPrefs(b.prefs);
     var period = f.period, account = f.account, kind = f.kind, ids = f.ids;
     sheet(
       context,
@@ -287,6 +365,8 @@ class _HistoryState extends State<History> {
                   context: c,
                   firstDate: DateTime(1900),
                   lastDate: DateTime.now(),
+                  initialEntryMode: calendar.flutterEntryMode,
+                  builder: calendar.pickerBuilder,
                 );
                 if (d != null && c.mounted) {
                   update(() => period = (start: d.start, end: tomorrow(d.end)));
@@ -295,7 +375,8 @@ class _HistoryState extends State<History> {
               child: Text(
                 period == null
                     ? 'Choose dates'
-                    : 'From ${dayLabel(period!.start)} to ${dayLabel(period!.end.subtract(const Duration(microseconds: 1)))}',
+                    : 'From ${calendar.dateLabel(period!.start)} '
+                          'to ${calendar.dateLabel(period!.end.subtract(const Duration(microseconds: 1)))}',
               ),
             ),
             pick(

@@ -458,6 +458,7 @@ class _DataPageState extends State<DataPage> {
     final last = DateTime.tryParse(
       b?.prefs['last_backup_at_utc'] ?? '',
     )?.toLocal();
+    final calendar = CalendarFormatPreferences.fromPrefs(b?.prefs ?? {});
 
     return PopScope(
       canPop: !busy,
@@ -481,7 +482,7 @@ class _DataPageState extends State<DataPage> {
             Text('Back up', style: context.type.titleLarge),
             Text(
               last != null
-                  ? 'Last backup · ${dayLabel(last)}'
+                  ? 'Last backup · ${calendar.dateLabel(last)}'
                   : 'No backup yet',
             ),
             const Text(

@@ -1,3 +1,4 @@
+import 'calendar_format_settings.dart';
 import 'common.dart';
 import 'transaction_entry_settings.dart';
 
@@ -13,6 +14,7 @@ class _QuickAddState extends State<QuickAdd> {
   late final book = widget.session.book!;
   late final e = widget.edit;
   late final prefs = TransactionEntryPreferences(book.prefs);
+  late final calendar = CalendarFormatPreferences.fromPrefs(book.prefs);
   late final id = e?.id ?? newId();
   late String kind = e?.kind ?? prefs.defaultKind,
       raw = e == null ? '' : decimal(e!.amount),
@@ -210,7 +212,9 @@ class _QuickAddState extends State<QuickAdd> {
             ),
           ] else ...[
             for (final l in split)
-              Text('${book.categoryName(l.categoryId)} · ${money(l.amount)}'),
+              Text(
+                '${book.categoryName(l.categoryId)} · ${widget.session.showMoney(l.amount)}',
+              ),
             TextButton(
               onPressed: () => update(() => split = []),
               child: const Text('Use one category'),
@@ -224,8 +228,13 @@ class _QuickAddState extends State<QuickAdd> {
                       final result = await Navigator.push<List<Line>>(
                         context,
                         MaterialPageRoute(
-                          builder: (_) =>
-                              SplitEditor(amount, cats, split, category),
+                          builder: (_) => SplitEditor(
+                            amount,
+                            cats,
+                            split,
+                            category,
+                            grouping: widget.session.numberFormat.grouping,
+                          ),
                         ),
                       );
                       if (result != null && mounted) {
@@ -250,13 +259,15 @@ class _QuickAddState extends State<QuickAdd> {
             ),
             ListTile(
               leading: const Icon(Icons.calendar_today_outlined),
-              title: Text(dayLabel(date)),
+              title: Text(calendar.dateLabel(date)),
               onTap: () async {
                 final d = await showDatePicker(
                   context: context,
                   initialDate: date,
                   firstDate: DateTime(1900),
                   lastDate: DateTime.now(),
+                  initialEntryMode: calendar.flutterEntryMode,
+                  builder: calendar.pickerBuilder,
                 );
                 if (d != null && mounted) update(() => date = d);
               },
@@ -309,11 +320,19 @@ class _Part {
 }
 
 class SplitEditor extends StatefulWidget {
-  const SplitEditor(this.total, this.cats, this.lines, this.first, {super.key});
+  const SplitEditor(
+    this.total,
+    this.cats,
+    this.lines,
+    this.first, {
+    super.key,
+    this.grouping = NumberGrouping.indian,
+  });
   final int total;
   final Map<String, Category> cats;
   final List<Line> lines;
   final String? first;
+  final NumberGrouping grouping;
   @override
   State<SplitEditor> createState() => _SplitEditorState();
 }
@@ -350,7 +369,7 @@ class _SplitEditorState extends State<SplitEditor> {
         ),
       ),
       body: FormPage(
-        money(widget.total),
+        money(widget.total, grouping: widget.grouping),
         [
           Semantics(
             liveRegion: true,
@@ -359,7 +378,7 @@ class _SplitEditorState extends State<SplitEditor> {
                   ? 'Amount out of range'
                   : diff == 0
                   ? 'Balanced ✓'
-                  : '${money(diff.abs())} ${diff > 0 ? "remaining" : "over"}',
+                  : '${money(diff.abs(), grouping: widget.grouping)} ${diff > 0 ? "remaining" : "over"}',
               style: context.type.titleLarge?.copyWith(color: color),
             ),
           ),

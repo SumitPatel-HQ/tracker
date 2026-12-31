@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import '../../domain/insights_report.dart';
+import '../calendar_format_settings.dart';
 import '../common.dart';
 
 /// Daily trend card supporting Per-period (expense + income) and Cumulative
@@ -19,6 +20,10 @@ class DailyTrendCard extends StatelessWidget {
   final TrendMode trendMode;
   final ValueChanged<TrendMode> onTrendModeChanged;
   final ValueChanged<DateTime> onTapDay;
+
+  CalendarFormatPreferences get _calendar => CalendarFormatPreferences.fromPrefs(
+    session.book?.prefs ?? const {},
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -47,8 +52,8 @@ class DailyTrendCard extends StatelessWidget {
     final summaryText = hidden
         ? 'Daily trend hidden while amounts are hidden.'
         : isCumulative
-        ? 'Cumulative daily net total, ${money(trend.totalNet)}. Spent ${money(trend.totalSpent)}, income ${money(trend.totalIncome)}. See daily details below.'
-        : 'Daily spending ${money(trend.totalSpent)} and income ${money(trend.totalIncome)}. See daily details below.';
+        ? 'Cumulative daily net total, ${session.showMoney(trend.totalNet)}. Spent ${session.showMoney(trend.totalSpent)}, income ${session.showMoney(trend.totalIncome)}. See daily details below.'
+        : 'Daily spending ${session.showMoney(trend.totalSpent)} and income ${session.showMoney(trend.totalIncome)}. See daily details below.';
 
     return Panel([
       Row(
@@ -81,7 +86,7 @@ class DailyTrendCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  money(trend.totalIncome),
+                  session.showMoney(trend.totalIncome),
                   style: context.type.titleLarge?.copyWith(
                     color: c.secondary,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -254,8 +259,8 @@ class DailyTrendCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(dayLabel(trend.days.first), style: context.type.labelSmall),
-              Text(dayLabel(trend.days.last), style: context.type.labelSmall),
+              Text(_calendar.dateLabel(trend.days.first), style: context.type.labelSmall),
+              Text(_calendar.dateLabel(trend.days.last), style: context.type.labelSmall),
             ],
           ),
         ExpansionTile(
@@ -265,13 +270,13 @@ class DailyTrendCard extends StatelessWidget {
             for (final (i, d) in trend.days.indexed)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(dayLabel(d)),
+                title: Text(_calendar.dateLabel(d)),
                 subtitle: Text(
                   isCumulative
-                      ? 'Net ${money(trend.cumulativeNet[i])}'
+                      ? 'Net ${session.showMoney(trend.cumulativeNet[i])}'
                       : trend.income[i] > 0
-                      ? 'Spent ${money(trend.spent[i])} · Income ${money(trend.income[i])}'
-                      : 'Spent ${money(trend.spent[i])}',
+                      ? 'Spent ${session.showMoney(trend.spent[i])} · Income ${session.showMoney(trend.income[i])}'
+                      : 'Spent ${session.showMoney(trend.spent[i])}',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => onTapDay(d),
@@ -289,10 +294,14 @@ class DailyTrendCard extends StatelessWidget {
     bool isCumulative,
   ) {
     if (spotIndex < 0 || spotIndex >= t.days.length) return '';
-    final label = dayLabel(t.days[spotIndex]);
-    if (isCumulative) return '$label\nNet ${money(t.cumulativeNet[spotIndex])}';
-    if (barIndex == 1) return '$label\nIncome ${money(t.income[spotIndex])}';
-    return '$label\nSpent ${money(t.spent[spotIndex])}';
+    final label = _calendar.dateLabel(t.days[spotIndex]);
+    if (isCumulative) {
+      return '$label\nNet ${session.showMoney(t.cumulativeNet[spotIndex])}';
+    }
+    if (barIndex == 1) {
+      return '$label\nIncome ${session.showMoney(t.income[spotIndex])}';
+    }
+    return '$label\nSpent ${session.showMoney(t.spent[spotIndex])}';
   }
 }
 

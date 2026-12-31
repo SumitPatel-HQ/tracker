@@ -1,4 +1,5 @@
 import '../../domain/insights_report.dart';
+import '../calendar_format_settings.dart';
 import '../common.dart';
 
 /// Calendar heatmap showing daily spending intensity grouped by month.
@@ -20,7 +21,8 @@ class SpendingHeatmapCard extends StatelessWidget {
   final VoidCallback onLoadOlder;
   final ValueChanged<DateTime> onTapDay;
 
-  static const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  CalendarFormatPreferences get _calendar =>
+      CalendarFormatPreferences.fromPrefs(session.book?.prefs ?? const {});
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +47,12 @@ class SpendingHeatmapCard extends StatelessWidget {
         _IntensityLegend(),
         for (final month in series.months) ...[
           const SizedBox(height: 8),
-          _MonthGrid(month: month, onTapDay: onTapDay),
+          _MonthGrid(
+            month: month,
+            formatMoney: session.showMoney,
+            calendar: _calendar,
+            onTapDay: onTapDay,
+          ),
         ],
         if (!series.hasData)
           Padding(
@@ -103,19 +110,30 @@ class _IntensityLegend extends StatelessWidget {
 }
 
 class _MonthGrid extends StatelessWidget {
-  const _MonthGrid({required this.month, required this.onTapDay});
+  const _MonthGrid({
+    required this.month,
+    required this.formatMoney,
+    required this.calendar,
+    required this.onTapDay,
+  });
 
   final HeatmapMonth month;
+  final String Function(int) formatMoney;
+  final CalendarFormatPreferences calendar;
   final ValueChanged<DateTime> onTapDay;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final totalCells = month.firstWeekdayOffset + month.days.length;
+    // Domain offset is Monday-based; recompute for the chosen first weekday.
+    final firstWeekdayOffset =
+        (month.days.first.date.weekday - calendar.gridFirstWeekday) % 7;
+    final totalCells = firstWeekdayOffset + month.days.length;
     final rowCount = (totalCells / 7).ceil();
+    final monthLabel = calendar.monthLabel(month.year, month.month);
 
     return Semantics(
-      label: '${month.label}, total spent ${money(month.totalSpent)}',
+      label: '$monthLabel, total spent ${formatMoney(month.totalSpent)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -125,9 +143,9 @@ class _MonthGrid extends StatelessWidget {
             spacing: 8,
             runSpacing: 4,
             children: [
-              Text(month.label, style: context.type.titleMedium),
+              Text(monthLabel, style: context.type.titleMedium),
               Text(
-                money(month.totalSpent),
+                formatMoney(month.totalSpent),
                 style: context.type.labelMedium?.copyWith(
                   color: c.onSurfaceVariant,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -136,20 +154,11 @@ class _MonthGrid extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final w in SpendingHeatmapCard._weekdays)
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      w,
-                      style: context.type.labelSmall?.copyWith(
-                        color: c.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+          WeekdayHeaderRow(
+            calendar,
+            style: context.type.labelSmall?.copyWith(
+              color: c.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 4),
           for (var r = 0; r < rowCount; r++) ...[
@@ -160,7 +169,9 @@ class _MonthGrid extends StatelessWidget {
                   if (col > 0) const SizedBox(width: 4),
                   Expanded(
                     child: _DayCell(
-                      day: _dayAt(month, r * 7 + col),
+                      day: _dayAt(month, r * 7 + col, firstWeekdayOffset),
+                      formatMoney: formatMoney,
+                      calendar: calendar,
                       onTapDay: onTapDay,
                     ),
                   ),
@@ -173,17 +184,24 @@ class _MonthGrid extends StatelessWidget {
     );
   }
 
-  HeatmapDay? _dayAt(HeatmapMonth m, int gridIndex) {
-    final dayIdx = gridIndex - m.firstWeekdayOffset;
+  HeatmapDay? _dayAt(HeatmapMonth m, int gridIndex, int firstWeekdayOffset) {
+    final dayIdx = gridIndex - firstWeekdayOffset;
     if (dayIdx < 0 || dayIdx >= m.days.length) return null;
     return m.days[dayIdx];
   }
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell({required this.day, required this.onTapDay});
+  const _DayCell({
+    required this.day,
+    required this.formatMoney,
+    required this.calendar,
+    required this.onTapDay,
+  });
 
   final HeatmapDay? day;
+  final String Function(int) formatMoney;
+  final CalendarFormatPreferences calendar;
   final ValueChanged<DateTime> onTapDay;
 
   @override
@@ -194,10 +212,10 @@ class _DayCell extends StatelessWidget {
     final c = context.colors;
     final fill = _cellColor(c, d.intensity, d.isFuture);
     final label = d.isFuture
-        ? '${dayLabel(d.date)}, future day'
+        ? '${calendar.dateLabel(d.date)}, future day'
         : d.spent > 0
-        ? '${dayLabel(d.date)}, spent ${money(d.spent)}'
-        : '${dayLabel(d.date)}, no spending';
+        ? '${calendar.dateLabel(d.date)}, spent ${formatMoney(d.spent)}'
+        : '${calendar.dateLabel(d.date)}, no spending';
 
     final textColor = d.isFuture
         ? c.onSurfaceVariant.withValues(alpha: 0.45)
@@ -211,8 +229,8 @@ class _DayCell extends StatelessWidget {
       excludeSemantics: true,
       child: Tooltip(
         message: d.isFuture
-            ? '${dayLabel(d.date)} · Future'
-            : '${dayLabel(d.date)} · ${money(d.spent)}',
+            ? '${calendar.dateLabel(d.date)} · Future'
+            : '${calendar.dateLabel(d.date)} · ${formatMoney(d.spent)}',
         child: Material(
           color: fill,
           borderRadius: BorderRadius.circular(8),
