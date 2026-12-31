@@ -24,8 +24,8 @@ const Set<String> validEventKinds = <String>{
 /// Provisional default threshold percentage for `Nearing Limit` (`RULE-009`).
 const int budgetWarningPercent = 80;
 
-const int _minInt64 = -9223372036854775808;
-const int _maxInt64 = 9223372036854775807;
+final BigInt _minInt64 = BigInt.parse('-9223372036854775808');
+final BigInt _maxInt64 = BigInt.parse('9223372036854775807');
 
 final math.Random _secureRandom = math.Random.secure();
 
@@ -94,9 +94,7 @@ int? parseMoney(String s) {
 
   // Verify exact overflow vs. valid int64 min boundary.
   final big = BigInt.tryParse(combined);
-  if (big == null ||
-      big < BigInt.from(_minInt64) ||
-      big > BigInt.from(_maxInt64)) {
+  if (big == null || big < _minInt64 || big > _maxInt64) {
     return null;
   }
   return big.toInt();
@@ -227,13 +225,6 @@ class BudgetStatus {
   int? get percent {
     if (limit <= 0) return null;
     final clampedSpent = spent < 0 ? 0 : spent;
-    // Use BigInt only when direct integer multiplication could overflow int64.
-    if (clampedSpent <= _maxInt64 ~/ 100 - 1) {
-      final numerator = clampedSpent * 100 + limit ~/ 2;
-      if (numerator >= 0) {
-        return numerator ~/ limit;
-      }
-    }
     final s = BigInt.from(clampedSpent);
     final l = BigInt.from(limit);
     return ((s * BigInt.from(100) + (l ~/ BigInt.two)) ~/ l).toInt();
@@ -245,11 +236,8 @@ class BudgetStatus {
     if (spent >= limit) return 'Over Budget';
     if (spent > 0) {
       final nearing =
-          spent <= _maxInt64 ~/ 100 &&
-              limit <= _maxInt64 ~/ budgetWarningPercent
-          ? spent * 100 >= limit * budgetWarningPercent
-          : BigInt.from(spent) * BigInt.from(100) >=
-                BigInt.from(limit) * BigInt.from(budgetWarningPercent);
+          BigInt.from(spent) * BigInt.from(100) >=
+          BigInt.from(limit) * BigInt.from(budgetWarningPercent);
       if (nearing) return 'Nearing Limit';
     }
     return 'On Track';

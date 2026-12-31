@@ -13,8 +13,6 @@ enum TrendMode { perPeriod, cumulative }
 /// Chart representation for the multi-cycle trend series.
 enum CycleChartStyle { line, bars }
 
-const int _maxInt64 = 9223372036854775807;
-
 const List<String> _monthNames = <String>[
   'Jan',
   'Feb',
@@ -36,10 +34,6 @@ const List<String> _monthNames = <String>[
 /// when direct integer arithmetic could overflow 64-bit signed integers.
 int percentShare(int part, int total) {
   if (total <= 0 || part <= 0) return 0;
-  if (part <= _maxInt64 ~/ 100 - 1) {
-    final numerator = part * 100 + total ~/ 2;
-    if (numerator >= 0) return numerator ~/ total;
-  }
   final p = BigInt.from(part);
   final t = BigInt.from(total);
   return ((p * BigInt.from(100) + (t ~/ BigInt.two)) ~/ t).toInt();

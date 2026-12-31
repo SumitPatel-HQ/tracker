@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/ledger.dart';
 import '../data/db/demo_seed.dart';
 import '../data/db/ledger_db.dart';
-import '../platform/vault.dart';
+import '../platform/vault_platform.dart';
 import '../features/format.dart';
 
 const bool _seedDemo = bool.fromEnvironment('SEED_DEMO');
