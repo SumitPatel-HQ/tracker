@@ -1,6 +1,10 @@
-import 'package:fl_chart/fl_chart.dart';
-import 'common.dart';
+import '../domain/insights_report.dart';
 import 'activity.dart';
+import 'common.dart';
+import 'insights/category_ring_card.dart';
+import 'insights/cycle_trend_card.dart';
+import 'insights/daily_trend_card.dart';
+import 'insights/spending_heatmap_card.dart';
 
 class Insights extends StatefulWidget {
   const Insights(this.s, {super.key});
@@ -10,274 +14,184 @@ class Insights extends StatefulWidget {
 }
 
 class _InsightsState extends State<Insights> {
-  int mode = 0;
-  String? account;
+  int _mode = 0;
+  String? _account;
+  TrendMode _dailyTrendMode = TrendMode.perPeriod;
+  TrendMode _cycleTrendMode = TrendMode.perPeriod;
+  CycleChartStyle _cycleChartStyle = CycleChartStyle.line;
+  String _ringKind = 'purchase';
+  int _cycleCount = 6;
+  int _monthCount = 3;
+
   Ledger? _lastBook;
   DateTime? _lastNow;
   int? _lastMode;
   String? _lastAccount;
-  Period? _cachedPeriod;
-  Report? _cachedReport;
-  List<DateTime>? _cachedDays;
-  List<FlSpot>? _cachedSpots;
+  int? _lastCycleCount;
+  int? _lastMonthCount;
 
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.s,
-        b = s.book!,
-        now = dateOnly(DateTime.now()),
-        c = context.colors;
-    if (_cachedReport == null ||
+  Period? _cachedPeriod;
+  DailyTrendProjection? _cachedDaily;
+  CategoryRingData? _cachedExpenseRing;
+  CategoryRingData? _cachedIncomeRing;
+  CycleSeries? _cachedCycles;
+  HeatmapSeries? _cachedHeatmap;
+
+  void _ensureProjections(Ledger b, DateTime now) {
+    final baseChanged =
         !identical(_lastBook, b) ||
         _lastNow != now ||
-        _lastMode != mode ||
-        _lastAccount != account) {
-      _lastBook = b;
-      _lastNow = now;
-      _lastMode = mode;
-      _lastAccount = account;
-      final period = mode == 2
+        _lastAccount != _account;
+    final periodChanged = baseChanged || _lastMode != _mode;
+    final cyclesChanged = baseChanged || _lastCycleCount != _cycleCount;
+    final heatmapChanged = baseChanged || _lastMonthCount != _monthCount;
+
+    if (periodChanged || _cachedDaily == null) {
+      final raw = _mode == 2
           ? (
               start: DateTime(now.year, now.month, now.day - 6),
               end: tomorrow(now),
             )
-          : b.cycle(now, -mode);
+          : b.cycle(now, -_mode);
       final p = (
-        start: period.start,
-        end: period.end.isAfter(now) ? tomorrow(now) : period.end,
+        start: raw.start,
+        end: raw.end.isAfter(now) ? tomorrow(now) : raw.end,
       );
-      final r = Report(b, p, now, account: account);
+      final daily = DailyTrendProjection.build(b, p, now, account: _account);
       _cachedPeriod = p;
-      _cachedReport = r;
-      _cachedDays = r.daily.keys.toList();
-      _cachedSpots = [
-        for (final (i, n) in r.daily.values.indexed)
-          FlSpot(i.toDouble(), n / 100),
-      ];
-    }
-    final p = _cachedPeriod!,
-        r = _cachedReport!,
-        days = _cachedDays!,
-        spots = _cachedSpots!;
-    void day(int i) {
-      if (i >= 0 && i < days.length) {
-        context.go(
-          '/history',
-          extra: Filter(
-            period: (start: days[i], end: tomorrow(days[i])),
-            account: account,
-            kind: 'purchase',
-          ),
-        );
-      }
+      _cachedDaily = daily;
+      _cachedExpenseRing = CategoryRingData.fromTotals(
+        b,
+        daily.expenseByCategory,
+        kind: 'purchase',
+      );
+      _cachedIncomeRing = CategoryRingData.fromTotals(
+        b,
+        daily.incomeByCategory,
+        kind: 'income',
+      );
     }
 
-    void category(int i) {
-      if (i >= 0 && i < r.slices.length) {
-        context.go(
-          '/history',
-          extra: Filter(
-            period: p,
-            account: account,
-            kind: 'purchase',
-            ids: r.slices[i].ids,
-          ),
-        );
-      }
+    if (cyclesChanged || _cachedCycles == null) {
+      _cachedCycles = CycleSeries.build(
+        b,
+        now,
+        cycleCount: _cycleCount,
+        account: _account,
+      );
     }
 
-    final palette = [
-      c.primary,
-      c.secondary,
-      const Color(0xff72949b),
-      const Color(0xffba7658),
-      const Color(0xff9684b0),
-      softSage,
-    ];
+    if (heatmapChanged || _cachedHeatmap == null) {
+      _cachedHeatmap = HeatmapSeries.build(
+        b,
+        now,
+        monthCount: _monthCount,
+        account: _account,
+      );
+    }
+
+    _lastBook = b;
+    _lastNow = now;
+    _lastMode = _mode;
+    _lastAccount = _account;
+    _lastCycleCount = _cycleCount;
+    _lastMonthCount = _monthCount;
+  }
+
+  void _openDay(DateTime day) {
+    context.go(
+      '/history',
+      extra: Filter(
+        period: (start: day, end: tomorrow(day)),
+        account: _account,
+        kind: 'purchase',
+      ),
+    );
+  }
+
+  void _openCycle(Period period) {
+    context.go(
+      '/history',
+      extra: Filter(period: period, account: _account),
+    );
+  }
+
+  void _openCategory(CategoryRingSlice slice, String kind) {
+    final p = _cachedPeriod;
+    if (p == null) return;
+    context.go(
+      '/history',
+      extra: Filter(
+        period: p,
+        account: _account,
+        kind: kind,
+        ids: slice.ids,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final b = s.book!;
+    final now = dateOnly(DateTime.now());
+    _ensureProjections(b, now);
+
     return ListView(
-      padding: EdgeInsets.all(context.gutter),
+      // Base 8dp grid; bottom clearance >= 100dp for floating capsule.
+      padding: EdgeInsets.fromLTRB(
+        context.gutter,
+        context.gutter,
+        context.gutter,
+        100,
+      ),
       children: [
         Text('Insights', style: context.type.headlineSmall),
-        const SizedBox(height: 10),
+        const SizedBox(height: 16),
         choices(
-          {0: 'This cycle', 1: 'Last cycle', 2: 'Last 7d'},
-          mode,
-          (i) => setState(() => mode = i),
+          const {0: 'This cycle', 1: 'Last cycle', 2: 'Last 7d'},
+          _mode,
+          (i) => setState(() => _mode = i),
         ),
-        const SizedBox(height: 10),
-        pick('Account', account ?? '', {
-          '': 'All accounts',
-          for (final a in b.accounts) a.id: a.name,
-        }, (v) => setState(() => account = v.isEmpty ? null : v)),
-        Panel([
-          const Text('Total spent'),
-          Figure(s.show(r.total)),
-          if (s.hidden)
-            const Text('Show amounts to see your charts.')
-          else if (r.slices.isEmpty)
-            const Text('No spending in this period.')
-          else ...[
-            Semantics(
-              label:
-                  'Daily spending, ${money(r.total)}. See daily details below.',
-              child: SizedBox(
-                height: 190,
-                child: LineChart(
-                  LineChartData(
-                    minX: 0,
-                    maxX: spots.length > 1 ? spots.last.x : 1,
-                    minY: 0,
-                    maxY: r.chartMax,
-                    titlesData: const FlTitlesData(show: false),
-                    borderData: FlBorderData(show: false),
-                    gridData: const FlGridData(drawVerticalLine: false),
-                    lineTouchData: LineTouchData(
-                      touchTooltipData: LineTouchTooltipData(
-                        fitInsideHorizontally: true,
-                        fitInsideVertically: true,
-                        getTooltipItems: (items) => [
-                          for (final item in items)
-                            LineTooltipItem(
-                              money(r.daily[days[item.spotIndex]]!),
-                              const TextStyle(color: Colors.white),
-                            ),
-                        ],
-                      ),
-                      touchCallback: (event, response) {
-                        final points = response?.lineBarSpots;
-                        if (event is FlTapUpEvent &&
-                            points != null &&
-                            points.isNotEmpty) {
-                          day(points.first.spotIndex);
-                        }
-                      },
-                    ),
-                    lineBarsData: [
-                      LineChartBarData(
-                        spots: spots,
-                        color: c.primary,
-                        barWidth: 3,
-                        isCurved: false,
-                        dotData: FlDotData(
-                          show: true,
-                          checkToShowDot: (spot, _) => spot.y == r.peak / 100,
-                          getDotPainter: (_, _, _, _) => FlDotCirclePainter(
-                            radius: 5,
-                            color: amber,
-                            strokeColor: c.primary,
-                            strokeWidth: 2,
-                          ),
-                        ),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: c.primary.withValues(alpha: .09),
-                        ),
-                      ),
-                    ],
-                  ),
-                  duration: context.motion,
-                ),
-              ),
-            ),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                Text(dayLabel(days.first), style: context.type.labelSmall),
-                Text(dayLabel(days.last), style: context.type.labelSmall),
-              ],
-            ),
-            ExpansionTile(
-              title: const Text('Daily details'),
-              children: [
-                for (final (i, d) in days.indexed)
-                  ListTile(
-                    title: Text(dayLabel(d)),
-                    subtitle: Text(money(r.daily[d]!)),
-                    onTap: () => day(i),
-                  ),
-              ],
-            ),
-          ],
-        ]),
-        if (!s.hidden && r.slices.isNotEmpty)
-          Panel([
-            Text('Top categories', style: context.type.titleLarge),
-            Semantics(
-              label: 'Category spending by share. Select a category below.',
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final size = box.maxWidth.clamp(0.0, 240.0);
-                  return Center(
-                    child: SizedBox.square(
-                      dimension: size,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          PieChart(
-                            PieChartData(
-                              centerSpaceRadius: size * .35,
-                              sectionsSpace: 2,
-                              pieTouchData: PieTouchData(
-                                touchCallback: (event, response) {
-                                  if (event is FlTapUpEvent) {
-                                    category(
-                                      response
-                                              ?.touchedSection
-                                              ?.touchedSectionIndex ??
-                                          -1,
-                                    );
-                                  }
-                                },
-                              ),
-                              sections: [
-                                for (final (i, slice) in r.slices.indexed)
-                                  PieChartSectionData(
-                                    value: slice.value.toDouble(),
-                                    showTitle: false,
-                                    radius: size * .085,
-                                    color: palette[i],
-                                  ),
-                              ],
-                            ),
-                            duration: context.motion,
-                          ),
-                          IgnorePointer(
-                            child: SizedBox(
-                              width: size * .58,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Column(
-                                  children: [
-                                    const Text('Total spend'),
-                                    Text(
-                                      money(r.total),
-                                      style: context.type.titleLarge,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            for (final (i, slice) in r.slices.indexed)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(radius: 7, backgroundColor: palette[i]),
-                title: Text(
-                  slice.ids.length == 1
-                      ? b.categoryName(slice.ids.single)
-                      : 'Other',
-                ),
-                subtitle: Text(money(slice.value)),
-                onTap: () => category(i),
-              ),
-          ]),
+        const SizedBox(height: 16),
+        pick(
+          'Account',
+          _account ?? '',
+          {'': 'All accounts', for (final a in b.accounts) a.id: a.name},
+          (v) => setState(() => _account = v.isEmpty ? null : v),
+        ),
+        const SizedBox(height: 8),
+        DailyTrendCard(
+          session: s,
+          trend: _cachedDaily!,
+          trendMode: _dailyTrendMode,
+          onTrendModeChanged: (m) => setState(() => _dailyTrendMode = m),
+          onTapDay: _openDay,
+        ),
+        CycleTrendCard(
+          session: s,
+          series: _cachedCycles!,
+          chartStyle: _cycleChartStyle,
+          trendMode: _cycleTrendMode,
+          onChartStyleChanged: (st) => setState(() => _cycleChartStyle = st),
+          onTrendModeChanged: (m) => setState(() => _cycleTrendMode = m),
+          onLoadOlder: () => setState(() => _cycleCount += 6),
+          onTapCycle: _openCycle,
+        ),
+        CategoryRingCard(
+          session: s,
+          expenseRing: _cachedExpenseRing!,
+          incomeRing: _cachedIncomeRing!,
+          activeKind: _ringKind,
+          onKindChanged: (k) => setState(() => _ringKind = k),
+          onTapCategory: _openCategory,
+        ),
+        SpendingHeatmapCard(
+          session: s,
+          series: _cachedHeatmap!,
+          onLoadOlder: () => setState(() => _monthCount += 3),
+          onTapDay: _openDay,
+        ),
       ],
     );
   }
