@@ -2,7 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, listEquals;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:share_plus/share_plus.dart';
 
 import '../platform/vault_platform.dart';
@@ -26,9 +28,10 @@ abstract interface class DataBackupAdapter {
   /// Shares [bytes] via the system share sheet. Returns `true` on success.
   Future<bool> shareFile({required String fileName, required Uint8List bytes});
 
-  /// Reads back a saved document for verification when the platform returns a
-  /// readable local `file://` URI, or returns `null` if direct read-back is
-  /// unavailable (e.g. an opaque `content://` URI).
+  /// Reads back a saved document for verification (`file://` directly, or
+  /// `content://` via the Android `backup_io` channel). Returns `null` when
+  /// read-back is unavailable; callers must treat `null` or errors as a failed
+  /// verification.
   Future<Uint8List?> readSavedFile(Uri uri);
 }
 
@@ -41,6 +44,10 @@ class PickedBackupFile {
 
 class PlatformDataBackupAdapter implements DataBackupAdapter {
   const PlatformDataBackupAdapter();
+
+  static const backupIoChannel = MethodChannel(
+    'com.mindfulspend.mindful_spend/backup_io',
+  );
 
   @override
   Future<PickedBackupFile?> pickBackup() async {
@@ -78,12 +85,21 @@ class PlatformDataBackupAdapter implements DataBackupAdapter {
 
   @override
   Future<Uint8List?> readSavedFile(Uri uri) async {
-    if (uri.scheme != 'file') return null;
-    final file = File(uri.toFilePath());
-    if (!file.existsSync()) {
-      throw const FileSystemException('Saved backup file could not be read.');
+    if (uri.scheme == 'file') {
+      final file = File.fromUri(uri);
+      if (!file.existsSync()) {
+        throw const FileSystemException('Saved backup file could not be read.');
+      }
+      return readBoundedBytes(file.openRead());
     }
-    return readBoundedBytes(file.openRead());
+    if (uri.scheme == 'content' &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      return backupIoChannel.invokeMethod<Uint8List>('readDocument', {
+        'uri': uri.toString(),
+        'maxBytes': maxBackupImportBytes,
+      });
+    }
+    return null;
   }
 }
 
@@ -191,6 +207,25 @@ class _DataPageState extends State<DataPage> {
     );
   }
 
+  Future<Uint8List?> _readAndVerifySavedFile({
+    required Uri savedUri,
+    required Uint8List expectedBytes,
+    required String failureMessage,
+  }) async {
+    final Uint8List? readBack;
+    try {
+      readBack = await widget.adapter.readSavedFile(savedUri);
+    } catch (_) {
+      _setStatus(failureMessage, error: true);
+      return null;
+    }
+    if (readBack == null || !listEquals(readBack, expectedBytes)) {
+      _setStatus(failureMessage, error: true);
+      return null;
+    }
+    return readBack;
+  }
+
   Future<bool> _saveAndVerifyPreRestoreBackup(Session s) async {
     final prePass = await _promptPreRestorePassphrase();
     if (prePass == null) {
@@ -214,16 +249,14 @@ class _DataPageState extends State<DataPage> {
       return false;
     }
 
-    final readBack = await widget.adapter.readSavedFile(savedUri);
-    final bytesToVerify = readBack ?? preBytes;
-    if (readBack != null && !listEquals(readBack, preBytes)) {
-      _setStatus(
-        'Pre-restore backup verification failed. Your current ledger was not replaced.',
-        error: true,
-      );
-      return false;
-    }
-    await s.vault.verifyBackup(bytesToVerify, prePass);
+    final verifiedBytes = await _readAndVerifySavedFile(
+      savedUri: savedUri,
+      expectedBytes: preBytes,
+      failureMessage:
+          'Pre-restore backup verification failed. Your current ledger was not replaced.',
+    );
+    if (verifiedBytes == null) return false;
+    await s.vault.verifyBackup(verifiedBytes, prePass);
     return true;
   }
 
@@ -253,15 +286,13 @@ class _DataPageState extends State<DataPage> {
       );
       return false;
     }
-    final readBack = await widget.adapter.readSavedFile(savedUri);
-    if (readBack != null && !listEquals(readBack, rawBytes)) {
-      _setStatus(
-        'Recovery copy verification failed. Existing encrypted data was kept.',
-        error: true,
-      );
-      return false;
-    }
-    return true;
+    final verifiedBytes = await _readAndVerifySavedFile(
+      savedUri: savedUri,
+      expectedBytes: rawBytes,
+      failureMessage:
+          'Recovery copy verification failed. Existing encrypted data was kept.',
+    );
+    return verifiedBytes != null;
   }
 
   Future<void> _restoreBackup() async {

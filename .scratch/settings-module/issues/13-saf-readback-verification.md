@@ -1,6 +1,6 @@
 # 13 · S12 Android SAF Read-Back Verification
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 [Mindful Spend Settings](../spec.md) (Follow-up from `/code-review` of `136c2fe..ded60a5`)
