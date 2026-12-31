@@ -254,7 +254,7 @@ class Tools extends StatelessWidget {
   void category(BuildContext context, Category? cat) {
     String name = cat?.name ?? '',
         kind = cat?.kind ?? 'expense',
-        icon = cat?.icon ?? 'other';
+        icon = cat?.icon ?? 'category';
     bool archived = cat?.archived ?? false;
     sheet(
       context,
@@ -277,9 +277,9 @@ class Tools extends StatelessWidget {
                 for (final e in glyphs.entries)
                   IconButton(
                     tooltip: e.key,
-                    isSelected: e.key == icon,
+                    isSelected: glyphFor(e.key) == glyphFor(icon),
                     style: IconButton.styleFrom(
-                      backgroundColor: e.key == icon
+                      backgroundColor: glyphFor(e.key) == glyphFor(icon)
                           ? c.colors.surfaceContainer
                           : null,
                     ),

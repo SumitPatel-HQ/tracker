@@ -343,16 +343,23 @@ class _TabShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final title = Capsule.tabs[shell.currentIndex].$1;
     return Scaffold(
+      backgroundColor: context.colors.surfaceContainerLow,
+      extendBody: true,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         titleSpacing: 16,
         title: FittedBox(
           fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
           child: Text(
-            'Mindful Spend',
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: context.type.titleLarge?.copyWith(
-              color: context.colors.primary,
+              color: context.colors.onSurface,
             ),
           ),
         ),
@@ -360,6 +367,7 @@ class _TabShell extends StatelessWidget {
           ListenableBuilder(
             listenable: s,
             builder: (_, _) => IconButton(
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
               tooltip: s.hidden ? 'Show amounts' : 'Hide amounts',
               onPressed: s.toggle,
               icon: Icon(
@@ -370,6 +378,7 @@ class _TabShell extends StatelessWidget {
             ),
           ),
           IconButton(
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             tooltip: 'Local tools',
             onPressed: () => context.push('/tools'),
             icon: CircleAvatar(
@@ -380,12 +389,17 @@ class _TabShell extends StatelessWidget {
           ),
         ],
       ),
-      body: SafeArea(child: RepaintBoundary(child: shell)),
-      bottomNavigationBar: Capsule(
-        index: shell.currentIndex,
-        select: (v) => shell.goBranch(v),
-        add: () => sheet(context, QuickAdd(s)),
+      body: SafeArea(
+        bottom: false,
+        child: SheetFrame(child: RepaintBoundary(child: shell)),
       ),
+      bottomNavigationBar: keyboardOpen
+          ? null
+          : Capsule(
+              index: shell.currentIndex,
+              select: (v) => shell.goBranch(v),
+              add: () => sheet(context, QuickAdd(s)),
+            ),
     );
   }
 }

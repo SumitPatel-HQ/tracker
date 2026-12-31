@@ -24,28 +24,66 @@ Future<bool> revealForEdit(BuildContext context, Session session) async {
   return true;
 }
 
+/// Icon-picker catalog and display map.
+///
+/// Keys are the canonical icon keys stored on `Category.icon` by the seeded
+/// defaults (see `ledger_db.dart` / `vault_web.dart`), plus extra choices for
+/// user-created categories. Every value is distinct so no two categories
+/// share a glyph.
 const glyphs = <String, IconData>{
+  'shopping_basket': Icons.shopping_basket_rounded,
+  'restaurant': Icons.restaurant_rounded,
+  'directions_bus': Icons.directions_bus_rounded,
+  'home': Icons.home_rounded,
+  'receipt_long': Icons.receipt_long_rounded,
+  'spa': Icons.spa_rounded,
+  'medical_services': Icons.medical_services_rounded,
+  'shopping_bag': Icons.shopping_bag_rounded,
+  'label_outline': Icons.label_outline,
+  'payments': Icons.payments_rounded,
+  'work': Icons.work_rounded,
+  'card_giftcard': Icons.card_giftcard_rounded,
+  'account_balance_wallet': Icons.account_balance_wallet_rounded,
+  'local_cafe': Icons.local_cafe_rounded,
+  'train': Icons.train_rounded,
+  'favorite': Icons.favorite_rounded,
+  'celebration': Icons.celebration_rounded,
+  'flight': Icons.flight_rounded,
+  'pets': Icons.pets_rounded,
+  'sports_esports': Icons.sports_esports_rounded,
+  'school': Icons.school_rounded,
+  'category': Icons.category_rounded,
+};
+
+/// Legacy icon keys stored by older builds/backups (the former picker used
+/// names such as `groceries` and `health`). Mapped here so existing
+/// categories keep a sensible, non-duplicated glyph instead of falling
+/// back to the generic category icon.
+const _glyphAliases = <String, IconData>{
   'groceries': Icons.shopping_cart_rounded,
-  'food': Icons.restaurant_rounded,
+  'food': Icons.lunch_dining_rounded,
   'dining': Icons.restaurant_rounded,
   'coffee': Icons.local_cafe_rounded,
   'shopping': Icons.shopping_bag_rounded,
   'transport': Icons.directions_bus_rounded,
   'transit': Icons.train_rounded,
-  'home': Icons.home_rounded,
   'bills': Icons.receipt_long_rounded,
-  'health': Icons.favorite_rounded,
+  'health': Icons.medical_services_rounded,
   'salary': Icons.payments_rounded,
   'fun': Icons.celebration_rounded,
   'other': Icons.category_rounded,
 };
+
+/// Resolves a stored category icon key (canonical or legacy) to its glyph.
+IconData glyphFor(String key) =>
+    glyphs[key] ?? _glyphAliases[key] ?? Icons.category_rounded;
 Widget badge(BuildContext context, String key, {bool warm = false}) =>
     CircleAvatar(
       backgroundColor: warm
           ? amber.withValues(alpha: .22)
           : softSage.withValues(alpha: .2),
       foregroundColor: warm ? context.colors.secondary : context.colors.primary,
-      child: Icon(glyphs[key] ?? Icons.category_rounded, size: 21),
+      child: Icon(glyphFor(key), size: 21),
     );
 void message(BuildContext context, String text, {SnackBarAction? action}) {
   ScaffoldMessenger.of(context)
@@ -265,6 +303,31 @@ Widget choices<T>(Map<T, String> values, T current, ValueChanged<T> change) =>
     );
 int? optionalAmount(String text) => text.trim().isEmpty ? 0 : parseMoney(text);
 
+class SheetFrame extends StatelessWidget {
+  const SheetFrame({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final dark = colors.brightness == Brightness.dark;
+    final border = BorderSide(
+      color: colors.outlineVariant.withValues(alpha: dark ? 0.28 : 0.42),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: border, left: border, right: border),
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: child,
+      ),
+    );
+  }
+}
+
 class PageBody extends StatelessWidget {
   const PageBody(
     this.title,
@@ -276,12 +339,20 @@ class PageBody extends StatelessWidget {
   final List<Widget> children, actions;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title), actions: actions),
+    backgroundColor: context.colors.surfaceContainerLow,
+    appBar: AppBar(
+      titleSpacing: 4,
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      actions: actions,
+    ),
     body: SafeArea(
-      child: RepaintBoundary(
-        child: ListView(
-          padding: EdgeInsets.all(context.gutter),
-          children: children,
+      bottom: false,
+      child: SheetFrame(
+        child: RepaintBoundary(
+          child: ListView(
+            padding: EdgeInsets.all(context.gutter),
+            children: children,
+          ),
         ),
       ),
     ),

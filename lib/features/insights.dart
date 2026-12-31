@@ -146,8 +146,6 @@ class _InsightsState extends State<Insights> {
         100,
       ),
       children: [
-        Text('Insights', style: context.type.headlineSmall),
-        const SizedBox(height: 16),
         choices(
           const {0: 'This cycle', 1: 'Last cycle', 2: 'Last 7d'},
           _mode,

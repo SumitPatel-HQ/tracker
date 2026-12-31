@@ -149,8 +149,7 @@ class _QuickAddState extends State<QuickAdd> {
                                 spacing: 6,
                                 children: [
                                   Icon(
-                                    glyphs[cats[key]!.icon] ??
-                                        Icons.category_rounded,
+                                    glyphFor(cats[key]!.icon),
                                     color: category == key
                                         ? ink
                                         : c.colors.onSurface,
@@ -311,7 +310,14 @@ class _SplitEditorState extends State<SplitEditor> {
         ? context.colors.secondary
         : context.colors.error;
     return Scaffold(
-      appBar: AppBar(title: const Text('Split receipt')),
+      appBar: AppBar(
+        titleSpacing: 4,
+        title: const Text(
+          'Split receipt',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       body: FormPage(
         money(widget.total),
         [

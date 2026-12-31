@@ -198,9 +198,13 @@ class _BudgetState extends State<Budget> {
         ? 'Monthly budget'
         : b.categoryName(activeCategoryId);
     return ListView(
-      padding: EdgeInsets.all(context.gutter),
+      padding: EdgeInsets.fromLTRB(
+        context.gutter,
+        context.gutter,
+        context.gutter,
+        92 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
-        Text('Budget', style: context.type.headlineSmall),
         Row(
           children: [
             IconButton(
@@ -294,7 +298,12 @@ class Home extends StatelessWidget {
         period = b.cycle(today),
         r = Report(b, period, today);
     return ListView(
-      padding: EdgeInsets.all(context.gutter),
+      padding: EdgeInsets.fromLTRB(
+        context.gutter,
+        context.gutter,
+        context.gutter,
+        92 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         Center(child: Text('Today’s spend', style: context.type.labelLarge)),
         Center(

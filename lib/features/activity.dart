@@ -188,8 +188,6 @@ class _HistoryState extends State<History> {
       (groups[dateOnly(e.date)] ??= []).add(e);
     }
     final items = <Widget>[
-      Text('History', style: context.type.headlineSmall),
-      const SizedBox(height: 16),
       TextField(
         decoration: const InputDecoration(
           prefixIcon: Icon(Icons.search),
@@ -241,7 +239,12 @@ class _HistoryState extends State<History> {
     }
     final headerCount = items.length;
     return ListView.builder(
-      padding: EdgeInsets.all(context.gutter),
+      padding: EdgeInsets.fromLTRB(
+        context.gutter,
+        context.gutter,
+        context.gutter,
+        92 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: headerCount + rows.length,
       itemBuilder: (context, index) {
         if (index < headerCount) return items[index];

@@ -64,9 +64,14 @@ ThemeData spendTheme(Brightness brightness) {
       labelSmall: face(12, 16, FontWeight.w500, label: true),
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      elevation: 0,
       centerTitle: false,
+      toolbarHeight: 56,
+      titleSpacing: 16,
+      actionsPadding: const EdgeInsetsDirectional.only(end: 4),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
