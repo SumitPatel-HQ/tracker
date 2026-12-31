@@ -106,6 +106,16 @@ Tickets are specified in [the implementation guide](IMPLEMENTATION_GUIDE.md). A 
 - Offline Gradle `assembleDebug` succeeded for Android x64 with synthetic seeding enabled. The emulator returned `DEVICE_IN_USE` during installation because another session owned it. Installed Android navigation and control checks are pending.
 - Galaxy A16 was unavailable. Physical verification for settings layout, app lock, backup, and real-data gates remains open.
 
+### S07 · Transaction Entry Preferences (`TKT-018`)
+
+- Added Transaction Entry settings page (`lib/features/transaction_entry_settings.dart`) with persisted preferences for default Expense/Income (`transaction_entry_default_kind`), Transfer shortcut visibility (`transaction_entry_transfer_shortcut`), and starting the More section expanded (`transaction_entry_expand_more`) for new Quick Add entries only.
+- When the Transfer shortcut is hidden, Quick Add exposes Transfer through the discoverable `More transaction types` popup menu without discarding draft inputs. Existing transaction edits always initialize from their stored data with More collapsed and exact split validation preserved.
+- In isolated S07 verification (`mindful-s07-verify-26b47c95`, using space-free SDK junction `D:/ms-flutter`):
+  - `flutter test --no-pub test/widgets/transaction_entry_preferences_test.dart` passed all 3 tests (restart persistence + alternate Transfer path + shortcut off/on, edit/detail/split validation preservation, and 320dp / 2× dark-mode layout + rejected save rollback).
+  - `flutter analyze --no-pub` reported no issues.
+  - Note: in the isolated `HEAD` snapshot, `test/widgets/settings_test.dart` (`Tools opens grouped Settings and Back returns to Tools`) failed on `Data & Backup` being scrolled just below the 640px viewport because `HEAD`'s `_tap` helper lacks `ensureVisible` (already present in the working copy's pending Settings test edits). All 6 tests in `test/widgets/appearance_settings_test.dart` and the other 4 tests in `test/widgets/settings_test.dart` passed.
+- Emulator was reserved by another session (`DEVICE_IN_USE`) and Galaxy A16 was unavailable; physical device verification remains open.
+
 ## 5. Implementation threads
 
 | Phase | Assignment | Model and outcome |

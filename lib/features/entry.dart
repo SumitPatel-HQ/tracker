@@ -1,4 +1,5 @@
 import 'common.dart';
+import 'transaction_entry_settings.dart';
 
 class QuickAdd extends StatefulWidget {
   const QuickAdd(this.session, {this.edit, super.key});
@@ -11,8 +12,9 @@ class QuickAdd extends StatefulWidget {
 class _QuickAddState extends State<QuickAdd> {
   late final book = widget.session.book!;
   late final e = widget.edit;
+  late final prefs = TransactionEntryPreferences(book.prefs);
   late final id = e?.id ?? newId();
-  late String kind = e?.kind ?? 'purchase',
+  late String kind = e?.kind ?? prefs.defaultKind,
       raw = e == null ? '' : decimal(e!.amount),
       merchant = e?.merchant ?? '',
       note = e?.note ?? '',
@@ -37,6 +39,16 @@ class _QuickAddState extends State<QuickAdd> {
     dirty = true;
     f();
   });
+
+  void selectKind(String value) {
+    if (value == kind) return;
+    update(() {
+      kind = value;
+      split = [];
+      category = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final amount = parseMoney(raw);
@@ -71,14 +83,31 @@ class _QuickAddState extends State<QuickAdd> {
       e == null ? 'Quick Add' : 'Edit transaction',
       [
         if (e == null)
-          choices(
-            {'purchase': 'Expense', 'income': 'Income', 'transfer': 'Transfer'},
-            kind,
-            (v) => update(() {
-              kind = v;
-              split = [];
-              category = null;
-            }),
+          Row(
+            children: [
+              Expanded(
+                child: choices(
+                  {
+                    ...TransactionEntryPreferences.receiptKinds,
+                    if (prefs.showTransferShortcut) 'transfer': 'Transfer',
+                  },
+                  kind,
+                  selectKind,
+                ),
+              ),
+              if (!prefs.showTransferShortcut)
+                PopupMenuButton<String>(
+                  tooltip: 'More transaction types',
+                  onSelected: selectKind,
+                  itemBuilder: (_) => [
+                    CheckedPopupMenuItem(
+                      value: 'transfer',
+                      checked: transfer,
+                      child: const Text('Transfer'),
+                    ),
+                  ],
+                ),
+            ],
           ),
         TextFormField(
           initialValue: raw,
@@ -208,7 +237,9 @@ class _QuickAddState extends State<QuickAdd> {
             ),
         ],
         ExpansionTile(
+          key: const PageStorageKey('quick-add-more'),
           title: const Text('More'),
+          initiallyExpanded: e == null && prefs.expandMore,
           maintainState: true,
           childrenPadding: const EdgeInsets.symmetric(vertical: 8),
           children: [

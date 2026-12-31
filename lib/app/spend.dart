@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../features/common.dart';
 import '../features/tools.dart';
 import '../features/entry.dart';
+import '../features/transaction_entry_settings.dart';
 import '../features/data_backup.dart';
 import '../features/settings.dart';
 import '../features/settings_routes.dart';
@@ -186,6 +187,10 @@ class _SpendAppState extends ConsumerState<SpendApp>
       routes: [
         page(SettingsDestination.general, (_) => GeneralSettings(s)),
         page(SettingsDestination.appearance, (_) => AppearanceSettings(s)),
+        page(
+          SettingsDestination.transactionEntry,
+          (_) => TransactionEntrySettings(s),
+        ),
         page(SettingsDestination.about, (_) => const AboutSettings()),
       ],
     );

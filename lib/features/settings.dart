@@ -32,6 +32,14 @@ class Settings extends StatelessWidget {
       Panel([
         _destination(
           context,
+          SettingsDestination.transactionEntry,
+          'Transaction Entry',
+          Icons.playlist_add_outlined,
+        ),
+      ]),
+      Panel([
+        _destination(
+          context,
           SettingsDestination.data,
           'Data & Backup',
           Icons.shield_outlined,
