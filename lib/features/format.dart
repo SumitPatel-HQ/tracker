@@ -83,10 +83,9 @@ String? formatPercentRatioOrNull(
   if (total <= 0) return null;
   final clampedDecimals = decimals.clamp(0, 2);
   final isNegative = !clampNegative && part < 0;
-  final numerator = clampNegative
-      ? (part < 0 ? 0 : part)
-      : (part < 0 ? BigInt.from(part).abs() : BigInt.from(part));
-  final p = numerator is BigInt ? numerator : BigInt.from(numerator as int);
+  final p = part < 0
+      ? (clampNegative ? BigInt.zero : BigInt.from(part).abs())
+      : BigInt.from(part);
   final t = BigInt.from(total);
   final multiplier = switch (clampedDecimals) {
     0 => BigInt.from(100),

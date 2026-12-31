@@ -1,6 +1,7 @@
 import 'activity.dart';
 import 'calendar_format_settings.dart';
 import 'common.dart';
+import 'settings.dart' show saveSetting;
 
 const historyRowDensityKey = 'history_row_density';
 const historyShowAccountKey = 'history_show_account';
@@ -45,17 +46,6 @@ class TransactionListLayout {
       );
 }
 
-Future<void> _saveLayoutSetting(
-  BuildContext context,
-  Future<void> Function() save,
-) async {
-  try {
-    await save();
-  } catch (_) {
-    if (context.mounted) message(context, 'Could not save this preference.');
-  }
-}
-
 class TransactionListSettings extends StatelessWidget {
   const TransactionListSettings(this.s, {super.key});
   final Session s;
@@ -98,7 +88,12 @@ class TransactionListSettings extends StatelessWidget {
 
   Session _previewSession() {
     final preview = Session()
-      ..book = _previewLedger
+      ..book = Ledger(
+        accounts: _previewLedger.accounts,
+        categories: _previewLedger.categories,
+        entries: _previewLedger.entries,
+        prefs: s.book!.prefs,
+      )
       ..hidden = s.hidden;
     return preview;
   }
@@ -185,7 +180,7 @@ class TransactionListSettings extends StatelessWidget {
                 TransactionListDensity.detailed.label,
           },
           layout.density,
-          (v) => _saveLayoutSetting(
+          (v) => saveSetting(
             context,
             () => s.preference(historyRowDensityKey, v.value),
           ),
@@ -207,7 +202,7 @@ class TransactionListSettings extends StatelessWidget {
           title: const Text('Show account label'),
           subtitle: const Text('Still available in transaction details'),
           value: layout.showAccount,
-          onChanged: (v) => _saveLayoutSetting(
+          onChanged: (v) => saveSetting(
             context,
             () => s.preference(historyShowAccountKey, '$v'),
           ),
@@ -217,7 +212,7 @@ class TransactionListSettings extends StatelessWidget {
           title: const Text('Show daily spending total'),
           subtitle: const Text('Uses the current filtered total'),
           value: layout.showDailyTotal,
-          onChanged: (v) => _saveLayoutSetting(
+          onChanged: (v) => saveSetting(
             context,
             () => s.preference(historyShowDailyTotalKey, '$v'),
           ),
@@ -227,7 +222,7 @@ class TransactionListSettings extends StatelessWidget {
           title: const Text('Show row actions'),
           subtitle: const Text('Show labelled Edit and Delete buttons'),
           value: layout.showRowActions,
-          onChanged: (v) => _saveLayoutSetting(
+          onChanged: (v) => saveSetting(
             context,
             () => s.preference(historyShowRowActionsKey, '$v'),
           ),

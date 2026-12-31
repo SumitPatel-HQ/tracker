@@ -124,6 +124,7 @@ class AppearanceSettings extends StatelessWidget {
           (v) => saveSetting(context, () => s.preference('theme_mode', v)),
         ),
         SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: const Text('Compact layout'),
           value: prefs['compact'] == 'true',
           onChanged: (v) =>

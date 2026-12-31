@@ -384,6 +384,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Preview inherits user date and number format preferences', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 850);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final db = LedgerDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.runAsync(() async {
+      await _seedLedger(db);
+      await db.preferences({
+        'calendar_date_format': 'iso',
+        'number_grouping': 'international',
+        'percent_precision': '2',
+      });
+    });
+    await _mount(tester, Session(db: db));
+    await _openTransactionLayoutSettings(tester);
+
+    expect(find.text('2026-12-15'), findsWidgets);
+    expect(find.text('15 Dec 2026'), findsNothing);
+
+    final previewActivity = tester.widget<Activity>(
+      find.byType(Activity).first,
+    );
+    expect(previewActivity.s.show(12345678), '₹123,456.78');
+    expect(previewActivity.s.showPercent(1, 3), '33.33%');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Activity without layout keeps default Home row behavior', (
     tester,
   ) async {

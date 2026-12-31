@@ -1,4 +1,5 @@
 import 'common.dart';
+import 'settings.dart' show saveSetting;
 
 const _defaultKindKey = 'transaction_entry_default_kind';
 const _transferShortcutKey = 'transaction_entry_transfer_shortcut';
@@ -34,9 +35,7 @@ class _TransactionEntrySettingsState extends State<TransactionEntrySettings> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await widget.session.preference(key, value);
-    } catch (_) {
-      if (mounted) message(context, 'Could not save this preference.');
+      await saveSetting(context, () => widget.session.preference(key, value));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

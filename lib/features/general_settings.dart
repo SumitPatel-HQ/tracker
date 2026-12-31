@@ -13,6 +13,7 @@ class GeneralSettings extends StatefulWidget {
 
 class _GeneralSettingsState extends State<GeneralSettings> {
   int _pickerRevision = 0;
+  bool _savingTimeout = false;
 
   // DropdownButtonFormField tracks selections locally. Rebuild it from the
   // saved value while confirmation or persistence is in progress.
@@ -65,12 +66,14 @@ class _GeneralSettingsState extends State<GeneralSettings> {
       Panel([
         Text('Privacy', style: context.type.titleLarge),
         SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: const Text('Hide amounts on launch'),
           value: b.prefs['hide_amounts'] == 'true',
           onChanged: (v) =>
               saveSetting(context, () => s.preference('hide_amounts', '$v')),
         ),
         SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: const Text('App lock'),
           subtitle: const Text('Biometrics or device PIN'),
           value: s.hasLock,
@@ -92,45 +95,23 @@ class _GeneralSettingsState extends State<GeneralSettings> {
             key: ValueKey(('timeout', _pickerRevision)),
             child: pick<AppLockDelay>('Lock after', s.lockDelay, lockDelays, (
               v,
-            ) {
+            ) async {
+              if (v == s.lockDelay) return;
               _restoreSavedPicker();
-              saveSetting(
-                context,
-                () => s.preference('lock_timeout_sec', '${v.seconds}'),
-              );
+              if (_savingTimeout) return;
+              _savingTimeout = true;
+              try {
+                await saveSetting(
+                  context,
+                  () => s.preference('lock_timeout_sec', '${v.seconds}'),
+                );
+              } finally {
+                _savingTimeout = false;
+              }
             }),
           ),
         const Text('Screenshots and recent app previews are blocked.'),
       ]),
-      TextButton(
-        onPressed: () async {
-          if (!await confirm(
-                context,
-                'Reset ledger?',
-                'This removes all accounts, transactions and settings. Save a backup first.',
-                'Continue',
-              ) ||
-              !context.mounted) {
-            return;
-          }
-          if (s.hasLock && !await s.authenticate()) return;
-          if (!context.mounted ||
-              !await confirm(
-                context,
-                'Delete all local data?',
-                'This cannot be undone.',
-                'Delete everything',
-              )) {
-            return;
-          }
-          await s.write((db) => db.reset());
-          if (context.mounted) context.go('/onboarding');
-        },
-        child: Text(
-          'Reset ledger',
-          style: TextStyle(color: context.colors.error),
-        ),
-      ),
     ]);
   }
 }

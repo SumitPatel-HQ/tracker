@@ -81,7 +81,7 @@ void main() {
       );
     });
 
-    test('first weekday keeps English in the scoped picker locale', () {
+    test('first weekday keeps English and aligns default with Monday', () {
       final fallback = CalendarFormatPreferences.fromPrefs({});
       final monday = CalendarFormatPreferences.fromPrefs({
         'calendar_first_weekday': 'monday',
@@ -90,7 +90,7 @@ void main() {
         'calendar_first_weekday': 'sunday',
       });
 
-      // Default preserves the existing app grid (Monday-first).
+      // Default aligns app grids and date pickers on Monday.
       expect(fallback.gridFirstWeekday, DateTime.monday);
       expect(monday.gridFirstWeekday, DateTime.monday);
       expect(sunday.gridFirstWeekday, DateTime.sunday);
@@ -98,6 +98,7 @@ void main() {
       for (final calendar in [fallback, monday, sunday]) {
         expect(calendar.pickerLocale.languageCode, 'en');
       }
+      expect(fallback.pickerLocale.countryCode, 'GB');
       expect(monday.pickerLocale.countryCode, 'GB');
       expect(sunday.pickerLocale.countryCode, 'US');
 
@@ -119,6 +120,46 @@ void main() {
         'F',
         'S',
       ]);
+    });
+
+    testWidgets('pickerBuilder firstDayOfWeekIndex matches gridFirstWeekday', (
+      tester,
+    ) async {
+      Future<int> firstDayFor(Map<String, String> prefs) async {
+        final calendar = CalendarFormatPreferences.fromPrefs(prefs);
+        int? resolved;
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey(calendar.firstWeekday),
+            home: Builder(
+              builder: (context) => calendar.pickerBuilder(
+                context,
+                Builder(
+                  builder: (pickerContext) {
+                    resolved = MaterialLocalizations.of(
+                      pickerContext,
+                    ).firstDayOfWeekIndex;
+                    return const SizedBox();
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return resolved!;
+      }
+
+      // DateTime.monday % 7 == 1, DateTime.sunday % 7 == 0.
+      expect(await firstDayFor({}), DateTime.monday % 7);
+      expect(
+        await firstDayFor({'calendar_first_weekday': 'monday'}),
+        DateTime.monday % 7,
+      );
+      expect(
+        await firstDayFor({'calendar_first_weekday': 'sunday'}),
+        DateTime.sunday % 7,
+      );
     });
   });
 }

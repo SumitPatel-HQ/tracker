@@ -1,6 +1,6 @@
 # 12 · Settings Spec Bugs, Duplication & Cleanup
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 [Mindful Spend Settings](../spec.md) (Follow-up from `/code-review` of `136c2fe..ded60a5`)
