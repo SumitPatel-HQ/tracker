@@ -73,3 +73,19 @@ When two documents conflict, follow this order and report the conflict before co
 3. Run Drift DB / widget / golden tests covering the ticket's linked `F-xxx` and `FR-xxx` IDs.
 4. For Stage 0 & Stage 3 tickets touching encryption, backups, lock screen, themes, or layout, verify on a **physical Android device** (Galaxy A16 + compact `320dp` viewport / `2.0x` font scale).
 5. Update [`PROGRESS.md`](PROGRESS.md) with actual command output status. **Never** mark a test as passed unless it was actually executed.
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) recorded as `Status:` in local tickets. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root (created lazily), alongside the existing canonical docs in `docs/`. See `docs/agents/domain.md`.

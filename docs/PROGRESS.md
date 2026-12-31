@@ -3,7 +3,13 @@
 Last updated: **2026-12-31** · Working name: **Mindful Spend** · Runtime: **Flutter + Dart (Android-first)**
 
 > [!IMPORTANT]
-> **Status honesty:** Research, documentation, and **MVP Scope Restructuring** are complete. **Zero application code exists.** Every implementation ticket, package lockfile, build gate, and runtime test is **PENDING / UNEXECUTED**.
+> **Phase 5 · Synthetic Android preview.** Phase 1 setup built on Windows. Flutter 3.38.9, Dart 3.10.8, Gradle 8.14, JBR 21, Android SDK 37. Locked sqlite3 3.5.2 with sqlite3mc. Omitted optional drift_flutter because it pulled in EOL SQLite libraries.
+>
+> Astra integrated the offline UI, navigation, reports and local tools. Helium delivered setup, Drift, financial rules, encrypted database and recovery. OpenCode assignments targeted at Muse delivered formatters and split tests. Sol reviewed phases 3, 4 and 5. See the implementation report for findings and Astra follow-ups. The rebuilt APK passed static checks. Physical acceptance remains open.
+>
+> Integrated preview APK built and launched on the Android emulator. See [implementation report](IMPLEMENTATION_REPORT.md) for the feature checklist, Sol findings and acceptance limits.
+
+Only the Medium Phone emulator was discovered. Synthetic use only until G-01 through G-06 pass on Galaxy A16. Use candidate dark colors for preview, bank and cash only, flat categories, no CSV or linked refunds. RULE-009 overrides rounded status bands in the design table. No product sign-offs inferred.
 
 ---
 
@@ -11,13 +17,13 @@ Last updated: **2026-12-31** · Working name: **Mindful Spend** · Runtime: **Fl
 
 | Wave | Thread / Owner | Model | Deliverable | Execution Status | Notes |
 |---|---|---|---|---|---|
-| Wave 1 | H1 · Cashew UI | Gemini Helium (`antigravity`) | [`docs/audit/01-cashew-ui.md`](docs/audit/01-cashew-ui.md) | **Done** (static) | Commit `9cfbe50c16d95429891d44faf5f2c77a3abdb93b` |
-| Wave 1 | H2 · Cashew Money | Gemini Helium (`antigravity`) | [`docs/audit/02-cashew-money.md`](docs/audit/02-cashew-money.md) | **Done** (static) | Schema v46; confirmed no multi-category splits |
-| Wave 1 | H3 · Actual Money | Gemini Helium (`antigravity`) | [`docs/audit/03-actual-money.md`](docs/audit/03-actual-money.md) | **Done** (static) | Commit `4a53775f8c89a9fc1e77ea94d1a5467213394d4e` |
-| Wave 1 | H4 · Flutter Charts | Gemini Helium (`antigravity`) | [`docs/audit/04-charts.md`](docs/audit/04-charts.md) | **Done** (static) | `fl_chart 1.3.2` @ `709fe5789f859680098764fd124abe41b06b3673` |
-| Wave 1 | H5 · User Design & Flows | Gemini Helium (`antigravity`) | [`docs/audit/05-screens.md`](docs/audit/05-screens.md) | **Done** (static) | `deisgn_insop/DESIGN.md` + 6 `.png` files |
-| Wave 1 | H6 · Platform & Security | Gemini Helium (`antigravity`) | [`docs/audit/06-platform.md`](docs/audit/06-platform.md) | **Done** (static) | Workspace empty; `sqlite3mc` build hooks identified |
-| Wave 2 | H7 · Reconciliation | Gemini Helium (`antigravity`) | [`docs/audit/07-reconciliation.md`](docs/audit/07-reconciliation.md) | **Done** (paper-verified) | 16 contradictions resolved/logged |
+| Wave 1 | H1 · Cashew UI | Gemini Helium (`antigravity`) | [`docs/audit/01-cashew-ui.md`](audit/01-cashew-ui.md) | **Done** (static) | Commit `9cfbe50c16d95429891d44faf5f2c77a3abdb93b` |
+| Wave 1 | H2 · Cashew Money | Gemini Helium (`antigravity`) | [`docs/audit/02-cashew-money.md`](audit/02-cashew-money.md) | **Done** (static) | Schema v46; confirmed no multi-category splits |
+| Wave 1 | H3 · Actual Money | Gemini Helium (`antigravity`) | [`docs/audit/03-actual-money.md`](audit/03-actual-money.md) | **Done** (static) | Commit `4a53775f8c89a9fc1e77ea94d1a5467213394d4e` |
+| Wave 1 | H4 · Flutter Charts | Gemini Helium (`antigravity`) | [`docs/audit/04-charts.md`](audit/04-charts.md) | **Done** (static) | `fl_chart 1.3.2` @ `709fe5789f859680098764fd124abe41b06b3673` |
+| Wave 1 | H5 · User Design & Flows | Gemini Helium (`antigravity`) | [`docs/audit/05-screens.md`](audit/05-screens.md) | **Done** (static) | `deisgn_insop/DESIGN.md` + 6 `.png` files |
+| Wave 1 | H6 · Platform & Security | Gemini Helium (`antigravity`) | [`docs/audit/06-platform.md`](audit/06-platform.md) | **Done** (static) | Workspace empty; `sqlite3mc` build hooks identified |
+| Wave 2 | H7 · Reconciliation | Gemini Helium (`antigravity`) | [`docs/audit/07-reconciliation.md`](audit/07-reconciliation.md) | **Done** (paper-verified) | 16 contradictions resolved/logged |
 | Wave 3 | Docs Owner (Phase A + B) | Gemini Helium (`antigravity`) | 18 docs + `DOCS_INDEX.md` | **Done** (authored) | Superseded by Wave 4 restructuring |
 | Gate | Independent Review | GPT-6.2 Sol (`codex`) | Review findings + Wave 3 repair pass | **Done** (repaired) | All findings addressed |
 | **Wave 4** | **MVP Scope Restructuring** | **Gemini Helium (`antigravity`)** | **19 indexed docs restructured (`19` V1.0 / `13` V1.5 / `8` V2.0+ / `4` Removed)** | **Done** (authored + verified) | Simplified schema (14→10 tables), Dark Theme promoted to V1.0, Splits kept mandatory; stale `docs/PROGRESS.md` removed |
@@ -44,9 +50,9 @@ Last updated: **2026-12-31** · Working name: **Mindful Spend** · Runtime: **Fl
 
 ---
 
-## 3. Implementation Ticket Checklist (ALL Pending — Do Not Start Until Approved)
+## 3. Implementation Ticket Checklist
 
-Tickets are specified in detail in [`docs/IMPLEMENTATION_GUIDE.md`](docs/IMPLEMENTATION_GUIDE.md).
+Tickets are specified in [the implementation guide](IMPLEMENTATION_GUIDE.md). A checked item has focused implementation evidence. Unchecked items have outstanding verification or approval requirements even where code exists.
 
 ### Stage 0 · Inventory, SDK & Security Proof (`G-01`–`G-06`)
 - [ ] `TKT-001` — Workspace inventory sign-off (`OD-08`) & Flutter Android scaffold (`no INTERNET`)
@@ -57,18 +63,18 @@ Tickets are specified in detail in [`docs/IMPLEMENTATION_GUIDE.md`](docs/IMPLEME
 - [ ] `TKT-004` — Design token theme (light + dark, `F-029`, `OD-02`) + bundled Manrope & Hanken Grotesk fonts
 
 ### Stage 1 · Pure-Dart Ledger Engine & Simplified Encrypted Database (10 Tables)
-- [ ] `TKT-005` — Pure-Dart domain models & V1.0 rules (`RULE-001`–`005`, `007`–`009`, `011`–`012`)
+- [x] `TKT-005` — Pure-Dart domain models & V1.0 rules (`RULE-001`–`005`, `007`–`009`, `011`–`012`)
 - [ ] `TKT-006` — Simplified Drift schema (`v1`, 10 tables, 5 indexes), FK enforcement & migration harness
-- [ ] `TKT-007` — Atomic ledger use cases (opening, purchase, split, income, transfer, void + Undo, archive)
-- [ ] `TKT-008` — V1.0 domain & DB regression suite (`T01`–`T04`, `T06`, `E01`–`E02`, `E06`–`E09`, `E11`)
+- [x] `TKT-007` — Atomic ledger use cases (opening, purchase, split, income, transfer, void + Undo, archive)
+- [x] `TKT-008` — V1.0 domain & DB regression suite (`T01`–`T04`, `T06`, `E01`–`E02`, `E06`–`E09`, `E11`)
 
 ### Stage 2 · Daily-Use UI Shell, Entry Flows, Budgets & Charts
 - [ ] `TKT-009` — Onboarding (`SCR-001`), Accounts/Categories UI (`SCR-010`) + One UI floating capsule & `+` (`F-006`)
-- [ ] `TKT-010` — Quick Add sheet (`SCR-003`) with inline keypad, account chip, recent categories & fixed Save
-- [ ] `TKT-011` — Mandatory Multi-category Split Receipt Editor (`SCR-004`)
-- [ ] `TKT-012` — History (`SCR-007`): grouping, search, basic filters, edit/split-edit, atomic void + Undo
-- [ ] `TKT-013` — Budget (`SCR-005`): clamped cycles, total cap, category caps, simple status bands (`T = 80%`)
-- [ ] `TKT-014` — Dashboard / Home (`SCR-002`): single-query hero (spend, budget remaining, owned balance), recent activity
+- [x] `TKT-010` — Quick Add sheet (`SCR-003`) with inline keypad, account chip, recent categories & fixed Save
+- [x] `TKT-011` — Mandatory Multi-category Split Receipt Editor (`SCR-004`)
+- [x] `TKT-012` — History (`SCR-007`): grouping, search, basic filters, edit/split-edit, atomic void + Undo
+- [x] `TKT-013` — Budget (`SCR-005`): clamped cycles, total cap, category caps, simple status bands (`T = 80%`)
+- [x] `TKT-014` — Dashboard / Home (`SCR-002`): single-query hero (spend, budget remaining, owned balance), recent activity
 - [ ] `TKT-015` — Insights (`SCR-006`): `fl_chart` `LineChart` & `PieChart` adapters, semantics, drill-down (`CH-01`–`CH-07`)
 
 ### Stage 3 · Beta Hardening, Privacy, Backup Recovery, Themes & Accessibility
@@ -82,7 +88,28 @@ Tickets are specified in detail in [`docs/IMPLEMENTATION_GUIDE.md`](docs/IMPLEME
 
 ## 4. Test Execution Status
 
-- Pure-Dart Domain Tests: **Not executed** (paper-verified only in `audit/07-reconciliation.md`)
-- Database & Migration Tests: **Not executed**
-- Widget & Golden Tests (`CH-01`–`CH-07`, `T10`): **Not executed**
-- On-Device Integration / Recovery / Privacy Tests (`T09`, Galaxy A16): **Not executed**
+| Scope | Actual result |
+|---|---|
+| Toolchain and dependencies | Flutter doctor clean per Helium. Lockfile resolved. Use a space-free SDK path on Windows. Package license inventory in ../NOTICE.md, final review pending. |
+| Static analysis | flutter analyze --no-pub passed with no issues |
+| Host | flutter test --no-pub --concurrency=2 passed 63 tests. Includes exact paise, consistent snapshots, SQLite file encryption, restore failure paths, navigation, chart projections, split editing at 320dp/2x and an onboarding through Undo workflow |
+| Android integration | flutter test --no-pub integration_test/vault_test.dart -d emulator-5554 passed 1 test before final review fixes. Secure storage, header, keyless rejection, keyed reopen and fresh-key restore on x86_64 |
+| Android packaging | Debug integration APK and release variant built. Release APK signature verified, debug keystore. No INTERNET or ACCESS_NETWORK_STATE permission. allowBackup false and extraction XML present. sqlite3mc on arm64-v8a, armeabi-v7a and x86_64 |
+| Release launch | Pre-review integrated APK installed on Medium Phone emulator. Accessibility tree showed onboarding. T3 device hub screenshot failed twice. No visual sign-off inferred |
+| Pending | Physical Galaxy A16 G-01 through G-06, PIN/biometrics, actual process kill and rollback, timing, visual and TalkBack checks, release signing, hosted CI, final user decisions |
+
+## 5. Implementation threads
+
+| Phase | Assignment | Model and outcome |
+|---|---|---|
+| 1 | Environment & Project Setup | Helium, scaffold, version lock, Android configuration and initial APK |
+| 2 | INR display utilities | OpenCode Muse target, exact Indian grouping and date tests |
+| 2–4 | UI integration | Astra, themes, navigation, forms, main screens, projections and settings |
+| 3 | Ledger and financial foundation | Helium, domain and Drift implementation |
+| 3 | Phase 3 financial verification | Sol, critical mutable split and moderate transaction findings fixed by Astra, follow-up tests passed |
+| 4 | Phase 4 integration verification | Sol, overflow, hidden values, chart period and grouped filters addressed by Astra |
+| 5 | Encrypted database and recovery | Helium, vault, backup and restore. Astra wired secure storage on emulator |
+| 5 | Focused split editor checks | OpenCode Muse target, five passing widget tests |
+| 5 | Phase 5 final independent verification | Sol, synthetic preview only. Astra fixed the rename/key recovery window and missing-credential lockout, then ran 13 focused checks successfully. |
+
+V1.5 and later work remains deferred. No recurring, linked refund, credit card, CSV, cloud, SMS, OCR, household or predictive features added.
